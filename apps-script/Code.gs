@@ -17,6 +17,8 @@
  *     POSE / VIDEO CLIP / PESERTA / KAKAK PEMBIMBING yang BELUM lolos QC
  *     (masuk Sampah Drive, bisa dipulihkan 30 hari)
  *   - pembagian KA & tambah adek asuh hanya oleh ADMIN
+ *     (tambah adek asuh = POSE/<nama>/{MENGARAHKAN POSE, BERPOSE}
+ *      + PESERTA/<nama>/Day 01…Day NN/{FOTO, VIDEO})
  *   - syarat "day lengkap" dokumentasi harian hanya oleh ADMIN
  *
  * CARA PASANG (sekali, oleh pemilik / editor folder Drive):
@@ -42,6 +44,7 @@ const SUB_AJAR = "MENGARAHKAN POSE";
 const SUB_POSE = "BERPOSE";
 const MV_CLIP = "HASIL CLIP";              // VIDEO CLIP/<KA>/HASIL CLIP = footage MV
 const MV_LAGU = "LAGU";
+const DAY_COUNT = 11;                      // Day 01 … Day 11 (samakan dgn DAY_COUNT di data.js)
 const MAX_MB = 4096;                       // samakan dengan UPLOAD_MAX_MB di data.js
 const ALLOWED = /^(image|video)\//;
 const UPLOAD_BASE = "https://www.googleapis.com/upload/drive/v3/files";
@@ -267,17 +270,45 @@ function ensureMv(req) {
   return { ok: true, id: r.folder.getId(), clipId: clip.getId(), created: r.created, moved: moved };
 }
 
-// Admin: tambah / lengkapi adek asuh → POSE/<nama>/{MENGARAHKAN POSE, BERPOSE}, opsional langsung ke KA.
+// Kunci nama folder: huruf kecil, spasi rapat ("BUDI  Santoso" = "budi santoso").
+function normKey(s) { return String(s || "").toLowerCase().replace(/\s+/g, " ").trim(); }
+function folderMap(parent) {
+  const m = {}, it = parent.getFolders();
+  while (it.hasNext()) { const f = it.next(); const k = normKey(f.getName()); if (!m[k]) m[k] = f; }
+  return m;
+}
+function subFolders(parent, isNew, names) {
+  names.forEach(function (n) { if (isNew) parent.createFolder(n); else findOrCreate(parent, n); });
+}
+
+// Admin: tambah / lengkapi adek asuh, opsional langsung ke KA:
+//   POSE/<nama>/{MENGARAHKAN POSE, BERPOSE}
+//   PESERTA/<nama>/Day 01 … Day NN/{FOTO, VIDEO}
+// Nama yang sudah ada (tanpa beda huruf besar/kecil) tidak digandakan, hanya dilengkapi.
 function addPeserta(req) {
   needAdmin(req);
-  const pose = DriveApp.getFolderById(POSE_ID);
+  const names = namesOf(req);
+  if (names.length > 10) throw new Error("Maksimal 10 nama sekali kirim.");
+  const days = Math.min(31, Math.max(0, Math.floor(Number(req.days) || DAY_COUNT)));
+  const pose = DriveApp.getFolderById(POSE_ID), pes = DriveApp.getFolderById(PESERTA_ID);
+  const poseMap = folderMap(pose), pesMap = folderMap(pes);
   const ka = cleanName(req.ka);
-  const out = namesOf(req).map(function (n) {
-    const p = findOrCreate(pose, n);
-    findOrCreate(p.folder, SUB_AJAR);
-    findOrCreate(p.folder, SUB_POSE);
-    if (ka) patchFile(p.folder.getId(), { properties: { ka: ka } });
-    return { nama: n, id: p.folder.getId(), created: p.created };
+  const out = names.map(function (n) {
+    const k = normKey(n);
+    let pf = poseMap[k], created = !pf;
+    if (created) { pf = pose.createFolder(n); poseMap[k] = pf; }
+    subFolders(pf, created, [SUB_AJAR, SUB_POSE]);
+    let df = pesMap[k], dNew = !df;
+    if (dNew) { df = pes.createFolder(n); pesMap[k] = df; }
+    const dm = dNew ? {} : folderMap(df);
+    for (let i = 1; i <= days; i++) {
+      const dn = "Day " + (i < 10 ? "0" + i : String(i));
+      let d = dm[normKey(dn)], isNew = !d;
+      if (isNew) d = df.createFolder(dn);
+      subFolders(d, isNew, ["FOTO", "VIDEO"]);
+    }
+    if (ka) patchFile(pf.getId(), { properties: { ka: ka } });
+    return { nama: n, id: pf.getId(), docId: df.getId(), created: created };
   });
   return { ok: true, items: out };
 }

@@ -10,7 +10,7 @@
 // SETIAP DEPLOY PERUBAHAN: naikkan VERSION supaya pengguna mendapat
 // notifikasi "Versi baru tersedia".
 // ============================================================
-const VERSION = "arsip-v18";
+const VERSION = "arsip-v19";
 const SHELL_CACHE = `${VERSION}-shell`;
 const DATA_CACHE = "arsip-data";
 const FONT_CACHE = "arsip-fonts";

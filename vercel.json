@@ -1,0 +1,28 @@
+{
+  "rewrites": [
+    {
+      "source": "/adikasuh",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/adikasuh/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/kakakasuh",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/kakakasuh/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/admin/",
+      "destination": "/index.html"
+    }
+  ]
+}

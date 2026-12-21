@@ -15,8 +15,14 @@
 // 1 pose = 1 video mengarahkan + 1 video berpose. Tingkatan dihitung dari
 // pasangan yang LOLOS QC.
 //
+// Pintu masuk (alamat), supaya adek asuh tidak melihat pilihan KA / admin:
+//   /  dan /adikasuh   adek asuh (pilih nama)
+//   /kakakasuh         kakak asuh (pilih nama)
+//   /admin             admin (password)
+// Sesi disimpan terpisah per pintu (localStorage "arsip-lp-user:<peran>").
+//
 // Rute:
-//   #/laporan               beranda sesuai peran (pilih peran dulu)
+//   #/laporan               beranda sesuai peran (pilih nama dulu)
 //   #/laporan/ka/<kaId>     halaman satu KA
 //   #/laporan/p/<pesertaId> beranda adek asuh: to-do + pilihan folder (Pose, Day 01…)
 //   #/laporan/p/<id>/pose   pose (mengarahkan + berpose)
@@ -24,14 +30,41 @@
 //   #/laporan/<tab>         tab admin (lihat LP_TABS)
 // ============================================================
 
-const LP_USER_KEY = "arsip-lp-user";
+const PORTAL = (() => {
+  const seg = location.pathname.toLowerCase().split("/").filter(Boolean)[0] || "";
+  return seg === "kakakasuh" ? "ka" : seg === "admin" ? "admin" : "peserta";
+})();
+const PORTAL_PATH = { peserta: "/adikasuh", ka: "/kakakasuh", admin: "/admin" };
+const LP_USER_KEY = "arsip-lp-user:" + PORTAL;
+// Sesi tersimpan untuk pintu ini; peran lain diabaikan. Sesi lama (sebelum ada pintu) dipindahkan sekali.
+function lpLoadUser() {
+  const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
+  let u = read(LP_USER_KEY);
+  if (!u) {
+    const old = read("arsip-lp-user");
+    if (old?.role) {
+      try { localStorage.setItem("arsip-lp-user:" + old.role, JSON.stringify(old)); localStorage.removeItem("arsip-lp-user"); } catch {}
+      if (old.role === PORTAL) u = old;
+    }
+  }
+  return u?.role === PORTAL ? u : null;
+}
+// Aplikasi terpasang (start_url "/") di HP KA/admin: buka pintu yang pernah dipakai di perangkat ini.
+(() => {
+  const seg = location.pathname.toLowerCase().split("/").filter(Boolean)[0] || "";
+  if (seg || localStorage.getItem("arsip-lp-user:peserta")) return;
+  const last = localStorage.getItem("arsip-lp-portal");
+  if (last === "ka" || last === "admin") {
+    try { if (localStorage.getItem("arsip-lp-user:" + last)) location.replace(PORTAL_PATH[last] + location.hash); } catch {}
+  }
+})();
 const LP_TABS = [["ringkasan", "Ringkasan"], ["per-ka", "Per KA"], ["per-peserta", "Per adek asuh"], ["qc", "QC"], ["timeline", "Timeline"], ["harian", "Harian"], ["pembagian", "Pembagian KA"]];
 const LP_TYPES = { ajar: "Mengarahkan", pose: "Berpose", mv: "Footage MV" };
 const TIER_MAX = POSE_TIERS[POSE_TIERS.length - 1];
 const EMPTY_P = { ajar: [], pose: [], ajarId: "", poseId: "", stray: 0 };
 
 const LP = {
-  user: (() => { try { return JSON.parse(localStorage.getItem(LP_USER_KEY) || "null"); } catch { return null; } })(),
+  user: lpLoadUser(),
   kas: null,              // [{id, nama, mvId, clipId, docId}] ← KAKAK PEMBIMBING + VIDEO CLIP
   ps: null,               // [{id, nama, ka, kaId}]       ← POSE
   listReq: null,
@@ -52,7 +85,12 @@ const LP = {
   scan: null,             // pindai harian admin {running, done, total, at}
   st: { q: "", qc: "wait", qcType: "all", qcShown: 60, below: false, noKa: false, sort: "nama", dir: 1, tlKa: "", fKa: "" },
 };
-const lpSaveUser = () => { try { localStorage.setItem(LP_USER_KEY, JSON.stringify(LP.user)); } catch {} };
+const lpSaveUser = () => {
+  try {
+    if (LP.user) { localStorage.setItem(LP_USER_KEY, JSON.stringify(LP.user)); localStorage.setItem("arsip-lp-portal", PORTAL); }
+    else localStorage.removeItem(LP_USER_KEY);
+  } catch {}
+};
 const isAdmin = () => LP.user?.role === "admin";
 const lpRole = () => LP.user?.role || "none";
 
@@ -437,6 +475,7 @@ function wireBody(root) {
     const tr = e.target.closest("[data-trash]");
     if (tr) { const f = findFile(tr.dataset.trash); if (f) lpTrash(f); return; }
     if (e.target.closest("[data-add-ka]")) return openAddKA();
+    if (e.target.closest("[data-add-p]")) return openAddPeserta();
     const fix = e.target.closest("[data-fix-p]");
     if (fix) return fixPeserta(fix.dataset.fixP, fix);
     const em = e.target.closest("[data-ensure-mv]");
@@ -516,25 +555,41 @@ const dayDone = (d) => {
   return f >= c.minFoto && v >= c.minVideo && f + v >= Math.max(1, c.minTotal);
 };
 
-// mode "all" = semua day (halaman adek asuh); "current" = berhenti di day aktif (KA & admin, hemat request).
-function lpLoadDocs(p, mode = "current") {
-  const have = LP.docs.get(p.id);
-  if (have?.all && have.days.every((d) => d.loaded)) return Promise.resolve(have);
+// ---------- Day mengikuti tanggal (WIB): DAY1_DATE = Day 01 ----------
+const DAY_MS = 864e5;
+const wibDay = (t) => Math.floor((t + 7 * 3600e3) / DAY_MS);
+const DAY1_KEY = wibDay(Date.parse(`${typeof DAY1_DATE === "string" ? DAY1_DATE : "2026-12-23"}T12:00:00+07:00`));
+const todayNo = () => wibDay(Date.now()) - DAY1_KEY + 1;          // 1 = hari Day 01; <1 = belum mulai
+const dayTime = (n) => (DAY1_KEY + n - 1) * DAY_MS + 5 * 3600e3;   // siang WIB hari itu
+const dayDate = (n, long) => new Date(dayTime(n)).toLocaleDateString("id-ID",
+  long ? { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Jakarta" } : { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Jakarta" });
+const dayWhen = (d) => { const t = todayNo(); return d.n < t ? "past" : d.n === t ? "today" : "future"; };
+
+// Muat isi day yang SUDAH dibuka (≤ hari ini); day yang belum tiba tidak dibaca.
+//   "all"   = semua day terbuka, prioritas tinggi (halaman pemilik)
+//   "today" = hanya day hari ini, antrian latar (pindai admin tahap 1)
+//   "open"  = semua day terbuka, antrian latar (KA & pindai admin tahap 2)
+function lpLoadDocs(p, mode = "open") {
+  const have = LP.docs.get(p.id), T = todayNo();
+  const need = (d) => d.n <= T && (mode !== "today" || d.n === T);
+  if (have && !have.none && have.days.filter(need).every((d) => d.loaded)) return Promise.resolve(have);
+  if (have?.none) return Promise.resolve(have);
   const key = p.id + ":" + mode;
   if (LP.docReq.has(key)) return LP.docReq.get(key);
-  const lo = mode === "all" ? false : "bg";            // KA & admin: antrian latar
+  const lo = mode === "all" ? false : "bg";
   const req = (async () => {
     await lpCfg();
-    if (!p.docId) { const r = { days: [], none: true, all: true }; LP.docs.set(p.id, r); return r; }
+    if (!p.docId) { const r = { days: [], none: true }; LP.docs.set(p.id, r); return r; }
     await pickDoc(p, lo);
     const days = have?.days || (await listChildren(p.docId, lo)).filter(isDir)
       .map((f) => ({ n: dayNo(f.nama), id: f.id, nama: f.nama, loaded: false, foto: [], video: [] }))
       .filter((d) => d.n).sort((a, b) => a.n - b.n);
-    const r = { days, all: mode === "all" };
+    const r = have || { days };
     LP.docs.set(p.id, r);
-    if (mode === "all") await Promise.all(days.map((d) => dayLoad(d, false)));
-    else for (const d of days) { await dayLoad(d, true); if (!dayDone(d)) break; }
-    r.all = r.all || days.every((d) => d.loaded);
+    // Hari ini dulu, lalu day terlambat dari yang terbaru.
+    const todo = days.filter(need).sort((a, b) => b.n - a.n);
+    if (mode === "all") await Promise.all(todo.map((d) => dayLoad(d, false)));
+    else for (const d of todo) await dayLoad(d, true);
     return r;
   })().finally(() => LP.docReq.delete(key));
   LP.docReq.set(key, req);
@@ -544,11 +599,28 @@ function lpLoadDocs(p, mode = "current") {
 function docStats(p) {
   const r = LP.docs.get(p.id);
   if (!r) return null;
-  if (r.none) return { none: true, total: 0, streak: 0, cur: null, days: [] };
-  let streak = 0, cur = null;
-  for (const d of r.days) { if (dayDone(d)) streak++; else { cur = d; break; } }
-  return { total: r.days.length, streak, cur, done: r.days.filter(dayDone).length, days: r.days };
+  const T = todayNo();
+  if (r.none) return { none: true, total: 0, days: [], late: [], open: 0, done: 0, T };
+  const days = r.days, open = days.filter((d) => d.n <= T);
+  const today = days.find((d) => d.n === T) || null;
+  const late = open.filter((d) => d.n < T && d.loaded && !dayDone(d));
+  return {
+    T, days, today, late, total: days.length, open: open.length,
+    done: open.filter(dayDone).length,
+    todayOk: today ? dayDone(today) : null,
+    lateReady: open.every((d) => d.loaded),            // jumlah terlambat sudah pasti
+    before: T < (days[0]?.n ?? 1),
+    after: days.length > 0 && T > days[days.length - 1].n,
+    next: days.find((d) => d.n > T) || null,
+  };
 }
+const dayPill = (d) => {
+  const w = dayWhen(d);
+  if (w === "future") return `<span class="pill">Terkunci</span>`;
+  if (!d.loaded) return `<span class="pill">memuat…</span>`;
+  if (dayDone(d)) return `<span class="pill pill--ok">Lengkap</span>`;
+  return w === "today" ? `<span class="pill pill--fail">Hari ini</span>` : `<span class="pill pill--empty">Terlambat</span>`;
+};
 
 const destDay = (p, d, kind) => {
   const foto = kind === "foto", sub = foto ? d.fotoId : d.videoId;
@@ -557,54 +629,73 @@ const destDay = (p, d, kind) => {
 };
 
 function dayUps(p, d, canUp, big) {
-  if (!canUp || !d.loaded) return "";
+  if (!canUp || !d.loaded || dayWhen(d) === "future") return "";
   return upBtn(destDay(p, d, "foto"), "Upload foto", big ? "btn btn--accent btn--up" : "btn btn--sm")
     + upBtn(destDay(p, d, "video"), "Upload video", big ? "btn btn--accent btn--up" : "btn btn--sm");
 }
 
 const firstName = (n) => pretty(n).split(/\s+/)[0] || pretty(n);
 
-// To-do dokumentasi harian (adek asuh & KA): day pertama yang belum lengkap.
+// Tugas dokumentasi harian (adek asuh & KA): day HARI INI, lalu daftar day yang terlambat.
 function todoHTML(p, { own, canUp, base }) {
   const ds = docStats(p);
-  let todo = "";
-  if (!p.docId) todo = `<p class="upr__note">${ICON.alert}<span>Folder dokumentasi harian untuk ${lpName(p.nama)} belum ada di Drive. ${own ? "Hubungi admin ya." : "Cek folder PESERTA."}</span></p>`;
-  else if (!ds) todo = `<div class="sk hub-todo--sk"></div>`;
-  else if (ds.cur) {
-    const c = ds.cur;
-    todo = `<section class="hub-todo">
-      <div class="hub-todo__top"><span class="eyebrow mono"><span class="live"></span> ${own ? "Tugas kamu sekarang" : "Day yang harus diisi"}</span><span class="pill pill--fail">Harus diisi</span></div>
-      <h2 class="hub-todo__title">${esc(pretty(c.nama))}</h2>
-      <p class="hub-todo__need">${c.loaded ? `Sudah <b>${c.foto.length} foto</b> · <b>${c.video.length} video</b>. ` : ""}Upload minimal <b>${esc(cfgNeed())}</b>, lalu lanjut ke day berikutnya.</p>
-      ${canUp ? `<div class="hub-todo__btns">${dayUps(p, c, true, true)}</div>` : ""}
-      <a class="hub-todo__open" href="${base}/day/${esc(c.id)}">Buka ${esc(pretty(c.nama))} ${ICON.arrow}</a>
+  if (!p.docId) return `<p class="upr__note">${ICON.alert}<span>Folder dokumentasi harian untuk ${lpName(p.nama)} belum ada di Drive. ${own ? "Hubungi admin ya." : "Cek folder PESERTA."}</span></p>`;
+  if (!ds) return `<div class="sk hub-todo--sk"></div>`;
+  if (!ds.total) return `<p class="upr__note">${ICON.alert}<span>Folder ${lpName(p.nama)} belum berisi folder Day 01, Day 02, dst.</span></p>`;
+  let card = "";
+  const t = ds.today;
+  if (ds.before) {
+    const f = ds.days[0];
+    card = `<section class="hub-todo hub-todo--wait">
+      <div class="hub-todo__top"><span class="eyebrow mono">${ICON.clock} Belum dimulai</span></div>
+      <h2 class="hub-todo__title">${esc(pretty(f.nama))} dibuka ${esc(dayDate(f.n, true))}</h2>
+      <p class="hub-todo__need">Setiap hari ada satu day: ${esc(pretty(f.nama))} = ${esc(dayDate(f.n))}, Day berikutnya = hari berikutnya. Upload minimal <b>${esc(cfgNeed())}</b> per hari.</p>
     </section>`;
-  } else if (ds.total) todo = `<section class="hub-todo hub-todo--ok"><span class="hub-todo__ic">${ICON.check}</span><div><h2 class="hub-todo__title">Semua day lengkap!</h2><p class="hub-todo__need">Keren, ${ds.total} day dokumentasi sudah terisi.</p></div></section>`;
-  return todo;
+  } else if (t && !dayDone(t)) {
+    card = `<section class="hub-todo">
+      <div class="hub-todo__top"><span class="eyebrow mono"><span class="live"></span> ${own ? "Tugas hari ini" : "Day hari ini"} · ${esc(dayDate(t.n))}</span><span class="pill pill--fail">Harus diisi</span></div>
+      <h2 class="hub-todo__title">${esc(pretty(t.nama))}</h2>
+      <p class="hub-todo__need">${t.loaded ? `Sudah <b>${t.foto.length} foto</b> · <b>${t.video.length} video</b>. ` : ""}Upload minimal <b>${esc(cfgNeed())}</b> hari ini.</p>
+      ${canUp ? `<div class="hub-todo__btns">${dayUps(p, t, true, true)}</div>` : ""}
+      <a class="hub-todo__open" href="${base}/day/${esc(t.id)}">Buka ${esc(pretty(t.nama))} ${ICON.arrow}</a>
+    </section>`;
+  } else if (t) {
+    card = `<section class="hub-todo hub-todo--ok"><span class="hub-todo__ic">${ICON.check}</span><div>
+      <h2 class="hub-todo__title">${esc(pretty(t.nama))} lengkap!</h2>
+      <p class="hub-todo__need">Dokumentasi hari ini (${esc(dayDate(t.n))}) sudah terisi${ds.next ? `. ${esc(pretty(ds.next.nama))} dibuka ${esc(dayDate(ds.next.n, true))}` : ""}. <a href="${base}/day/${esc(t.id)}">Tambah lagi</a></p></div></section>`;
+  } else if (ds.after && !ds.late.length && ds.lateReady) {
+    card = `<section class="hub-todo hub-todo--ok"><span class="hub-todo__ic">${ICON.check}</span><div><h2 class="hub-todo__title">Semua day selesai!</h2><p class="hub-todo__need">Keren, ${ds.done}/${ds.total} day dokumentasi sudah terisi.</p></div></section>`;
+  } else if (ds.after) {
+    card = `<section class="hub-todo hub-todo--wait"><div class="hub-todo__top"><span class="eyebrow mono">${ICON.clock} Hari dokumentasi sudah selesai</span></div><h2 class="hub-todo__title">${ds.done}/${ds.total} day lengkap</h2><p class="hub-todo__need">Lengkapi day yang masih terlambat di bawah sebelum deadline.</p></section>`;
+  }
+  const late = ds.late.length ? `<section class="hub-late" aria-label="Day terlambat">
+      <p class="hub-late__t">${ICON.alert}<span><b>${ds.late.length} day terlambat</b>, masih bisa diisi:</span></p>
+      <div class="hub-late__list">${ds.late.map((d) => `<a class="hub-late__d" href="${base}/day/${esc(d.id)}">${esc(pretty(d.nama))}<small>${esc(dayDate(d.n))}</small></a>`).join("")}</div>
+    </section>` : "";
+  return card + late;
 }
-const hubTile = (href, cls, ic, name, sub, st) => `<a class="hub-tile ${cls}" href="${href}">
-      <span class="hub-tile__ic">${ic}</span><span class="hub-tile__name">${name}</span><span class="hub-tile__sub">${sub}</span>${st}</a>`;
+const hubTile = (href, cls, ic, name, sub, st) => href
+  ? `<a class="hub-tile ${cls}" href="${href}"><span class="hub-tile__ic">${ic}</span><span class="hub-tile__name">${name}</span><span class="hub-tile__sub">${sub}</span>${st}</a>`
+  : `<div class="hub-tile ${cls}" aria-disabled="true"><span class="hub-tile__ic">${ic}</span><span class="hub-tile__name">${name}</span><span class="hub-tile__sub">${sub}</span>${st}</div>`;
 function dayTiles(p, base) {
-  const ds = docStats(p), tile = hubTile, tiles = [];
-  const loading = p.docId && (!ds || !ds.days.every((d) => d.loaded) && !ds.cur);
+  const ds = docStats(p), tiles = [];
   (ds?.days || []).forEach((d) => {
-    const ok = dayDone(d), cur = d === ds.cur;
-    tiles.push(tile(`${base}/day/${esc(d.id)}`, ok ? "is-ok" : cur ? "is-cur" : "",
-      ok ? ICON.check : ICON.folder, esc(pretty(d.nama)),
-      d.loaded ? `${d.foto.length} foto · ${d.video.length} video` : "memuat…",
-      ok ? `<span class="pill pill--ok">Lengkap</span>` : cur ? `<span class="pill pill--fail">Harus diisi</span>` : `<span class="pill">Belum</span>`));
+    const w = dayWhen(d), ok = dayDone(d);
+    const cls = w === "future" ? "is-lock" : ok ? "is-ok" : w === "today" ? "is-cur" : d.loaded ? "is-late" : "";
+    const sub = w === "future" ? `Buka ${esc(dayDate(d.n))}` : `${esc(dayDate(d.n))}${d.loaded ? ` · ${d.foto.length} foto · ${d.video.length} video` : ""}`;
+    tiles.push(hubTile(w === "future" ? "" : `${base}/day/${esc(d.id)}`, cls, w === "future" ? ICON.lock : ok ? ICON.check : ICON.folder, esc(pretty(d.nama)), sub, dayPill(d)));
   });
-  if (loading && !ds?.days.length) tiles.push(`<div class="sk hub-tile--sk"></div>`, `<div class="sk hub-tile--sk"></div>`);
+  if (p.docId && !ds) tiles.push(`<div class="sk hub-tile--sk"></div>`, `<div class="sk hub-tile--sk"></div>`);
   return tiles;
 }
 const camTile = () => LP.user && !isAdmin() ? hubTile(`#/f/${esc(CAMERA_ID)}`, "hub-tile--cam", ICON.image, "Dokumentasi", "Foto &amp; video kegiatan", `<span class="pill">Lihat</span>`) : "";
 
-// Beranda adek asuh: to-do paling atas, lalu pilihan folder (Pose, Day 01 …, Dokumentasi).
+// Beranda adek asuh: tugas hari ini paling atas, lalu pilihan folder (Pose, Day 01 …, Dokumentasi).
 function hubHTML(p, { own, canUp, s, base }) {
   const poseSub = s.next ? `${s.lolos} lolos · ${s.next - s.lolos} lagi ke ${s.next}` : `${s.lolos} lolos · target tercapai`;
   const tiles = [hubTile(`${base}/pose`, "hub-tile--pose", ICON.star, "Pose", poseSub, levelPill(s)), ...dayTiles(p, base), camTile()];
   return `
-    ${own ? `<p class="hub-lede">Mau upload apa hari ini? Kerjakan <b>tugas paling atas</b> dulu, lalu pilih folder di bawah.</p>` : ""}
+    ${own ? `<p class="hub-lede">Mau upload apa hari ini? Kerjakan <b>tugas hari ini</b> dulu, lalu pilih folder di bawah.</p>` : ""}
     ${todoHTML(p, { own, canUp, base })}
     <h2 class="hub-h">Pilih folder</h2>
     <div class="hub-grid">${tiles.join("")}</div>`;
@@ -617,28 +708,36 @@ function dayPageHTML(p, dayId, canUp, base, home) {
   if (!ds) return back + `<div class="sk" style="height:220px"></div>`;
   const d = ds.days.find((x) => x.id === dayId);
   if (!d) return back + emptyHTML("Day tidak ditemukan.", "Mungkin foldernya diganti nama. Kembali ke beranda.");
-  if (!d.loaded) return back + `<div class="sk" style="height:220px"></div>`;
+  const w = dayWhen(d);
   const i = ds.days.indexOf(d), prev = ds.days[i - 1], next = ds.days[i + 1];
-  const ok = dayDone(d), cur = d === ds.cur;
+  const pn = `<nav class="day-pn" aria-label="Pindah day">
+      ${prev ? `<a class="btn" href="${base}/day/${esc(prev.id)}">${ICON.back} ${esc(pretty(prev.nama))}</a>` : "<span></span>"}
+      ${next && dayWhen(next) !== "future" ? `<a class="btn" href="${base}/day/${esc(next.id)}">${esc(pretty(next.nama))} ${ICON.arrow}</a>` : ""}
+    </nav>`;
+  if (w === "future") return `${back}
+    <section class="day-head is-lock">
+      <div class="day-head__st"><span class="pill">Terkunci</span><span class="mono dim">${esc(dayDate(d.n, true))}</span></div>
+      <p class="day-head__need">${esc(pretty(d.nama))} baru bisa diisi pada <b>${esc(dayDate(d.n, true))}</b>.</p>
+    </section>${pn}`;
+  if (!d.loaded) return back + `<div class="sk" style="height:220px"></div>`;
+  const ok = dayDone(d);
   const fotoL = regList(`day-${d.id}-f`, byNewest(d.foto)), vidL = regList(`day-${d.id}-v`, byNewest(d.video));
   const grid = (list, key, empty) => list.length
     ? `<div class="media lp-media">${list.map((f, k) => lpCard(f, k, key, "", false)).join("")}</div>`
     : `<p class="dim lp-empty">${empty}</p>`;
+  const t = ds.today;
   return `
     ${back}
-    <section class="day-head ${ok ? "is-ok" : cur ? "is-cur" : ""}">
-      <div class="day-head__st">${ok ? `<span class="pill pill--ok">${ICON.check} Lengkap</span>` : cur ? `<span class="pill pill--fail">Harus diisi sekarang</span>` : `<span class="pill">Belum lengkap</span>`}
-        <span class="mono dim">${d.foto.length} foto · ${d.video.length} video</span></div>
-      <p class="day-head__need">${ok ? "Day ini sudah lengkap. Boleh tambah lagi kalau ada." : `Syarat lengkap: minimal <b>${esc(cfgNeed())}</b>.`}</p>
-      ${!ok && ds.cur && !cur ? `<p class="upr__note">${ICON.alert}<span>Tugas kamu sekarang masih <b>${esc(pretty(ds.cur.nama))}</b>. Boleh isi day ini, tapi lengkapi ${esc(pretty(ds.cur.nama))} dulu ya. <a href="${base}/day/${esc(ds.cur.id)}">Ke ${esc(pretty(ds.cur.nama))}</a></span></p>` : ""}
+    <section class="day-head ${ok ? "is-ok" : w === "today" ? "is-cur" : "is-late"}">
+      <div class="day-head__st">${ok ? `<span class="pill pill--ok">${ICON.check} Lengkap</span>` : w === "today" ? `<span class="pill pill--fail">Harus diisi hari ini</span>` : `<span class="pill pill--empty">Terlambat</span>`}
+        <span class="mono dim">${esc(dayDate(d.n))} · ${d.foto.length} foto · ${d.video.length} video</span></div>
+      <p class="day-head__need">${ok ? "Day ini sudah lengkap. Boleh tambah lagi kalau ada." : w === "today" ? `Upload minimal <b>${esc(cfgNeed())}</b> hari ini.` : `Day ini terlewat. Masih bisa diisi: minimal <b>${esc(cfgNeed())}</b>.`}</p>
+      ${w === "past" && t && !dayDone(t) ? `<p class="upr__note">${ICON.alert}<span>Jangan lupa tugas hari ini: <a href="${base}/day/${esc(t.id)}">${esc(pretty(t.nama))}</a>.</span></p>` : ""}
       ${canUp ? `<div class="hub-todo__btns">${dayUps(p, d, true, true)}</div>` : `<p class="dim">Masuk sebagai pemilik folder ini atau kakak asuh untuk upload.</p>`}
     </section>
     <section class="lp-sec"><h2 class="lp-h2">Foto <span class="mono dim">${d.foto.length}</span></h2>${grid(fotoL, `day-${d.id}-f`, "Belum ada foto di day ini.")}</section>
     <section class="lp-sec"><h2 class="lp-h2">Video <span class="mono dim">${d.video.length}</span></h2>${grid(vidL, `day-${d.id}-v`, "Belum ada video di day ini.")}</section>
-    <nav class="day-pn" aria-label="Pindah day">
-      ${prev ? `<a class="btn" href="${base}/day/${esc(prev.id)}">${ICON.back} ${esc(pretty(prev.nama))}</a>` : "<span></span>"}
-      ${next ? `<a class="btn" href="${base}/day/${esc(next.id)}">${esc(pretty(next.nama))} ${ICON.arrow}</a>` : ""}
-    </nav>`;
+    ${pn}`;
 }
 
 // Satu baris ringkas (kartu adek asuh di halaman KA).
@@ -647,24 +746,34 @@ function dayLine(p) {
   if (!p.docId) return `<span class="mono dim">${ICON.alert} Folder dokumentasi tidak ada</span>`;
   if (!s) return `<span class="mono dim">Dokumentasi: memuat…</span>`;
   if (!s.total) return `<span class="mono dim">Dokumentasi: belum ada folder Day</span>`;
-  if (!s.cur) return `<span class="mono day-ok">${ICON.check} Dokumentasi lengkap ${s.total}/${s.total} day</span>`;
-  return `<span class="mono">Dokumentasi: <b class="day-todo">${esc(pretty(s.cur.nama))}</b> belum lengkap · ${s.streak}/${s.total} day</span>`;
+  if (s.before) return `<span class="mono dim">Dokumentasi mulai ${esc(dayDate(s.days[0].n))}</span>`;
+  const late = s.late.length ? ` · <b class="day-late">${s.late.length} terlambat</b>` : "";
+  if (s.today) {
+    const t = s.today;
+    if (!t.loaded) return `<span class="mono dim">Hari ini ${esc(pretty(t.nama))}: memuat…</span>`;
+    return dayDone(t) ? `<span class="mono"><span class="day-ok">${ICON.check} ${esc(pretty(t.nama))} lengkap</span>${late}</span>`
+      : `<span class="mono">Hari ini <b class="day-todo">${esc(pretty(t.nama))}</b> belum diisi${late}</span>`;
+  }
+  return `<span class="mono">${s.done}/${s.total} day lengkap${late}</span>`;
 }
 
 // ---------- Admin: tab Harian ----------
+// Pindai di latar 2 tahap: (1) day hari ini semua adek asuh → KPI cepat; (2) day yang sudah lewat → jumlah terlambat.
 function dayScan(force) {
   if (LP.scan?.running) return LP.scan.promise;
-  if (LP.scan && !force) return LP.scan.promise;
+  if (LP.scan && !force && LP.scan.T === todayNo()) return LP.scan.promise;
   if (force) {
     for (const r of LP.docs.values()) r.days?.forEach(dayForget);
     LP.docs.clear(); (LP.ps || []).forEach((p) => p.docId && forgetChildren(p.docId));
   }
   const ps = (LP.ps || []).slice();
-  const st = LP.scan = { running: true, done: 0, total: ps.length, at: 0 };
+  const st = LP.scan = { running: true, phase: 1, done: 0, total: ps.length, at: 0, T: todayNo() };
   let tick = 0;
   const ping = () => { const now = Date.now(); if (now - tick > 600 || !st.running) { tick = now; harianTick(); } };
-  // 3 paralel + antrian "lo": admin tetap bisa membuka tab/halaman lain tanpa tersendat.
-  st.promise = pool(ps, 3, async (p) => { try { await lpLoadDocs(p, "current"); } catch {} st.done++; ping(); })
+  // 3 paralel + antrian "bg": admin tetap bisa membuka tab/halaman lain tanpa tersendat.
+  const run = (mode) => pool(ps, 3, async (p) => { try { await lpLoadDocs(p, mode); } catch {} st.done++; ping(); });
+  st.promise = run("today")
+    .then(() => { st.phase = 2; st.done = 0; harianTick(); return run("open"); })
     .then(() => { st.running = false; st.at = Date.now(); harianTick(); });
   return st.promise;
 }
@@ -679,7 +788,7 @@ function paintHarian(body) {
     body.innerHTML = `
       <section class="panel lp-daycfg">
         <h3 class="panel__title">Syarat day lengkap</h3>
-        <p class="panel__sub">Berlaku untuk semua adek asuh. Day dianggap lengkap bila semua angka minimal terpenuhi. Sekarang: <b id="day-need">${esc(cfgNeed())}</b>.</p>
+        <p class="panel__sub">Berlaku untuk semua adek asuh &amp; KA. Day dianggap lengkap bila semua angka minimal terpenuhi. Sekarang: <b id="day-need">${esc(cfgNeed())}</b>. Day mengikuti tanggal: Day 01 = ${esc(dayDate(1, true))}.</p>
         <form class="lp-cfg" id="day-cfg">
           <label><span class="mono dim">Minimal foto</span><input class="input" type="number" inputmode="numeric" min="0" max="999" name="minFoto" value="${c.minFoto}" /></label>
           <label><span class="mono dim">Minimal video</span><input class="input" type="number" inputmode="numeric" min="0" max="999" name="minVideo" value="${c.minVideo}" /></label>
@@ -698,47 +807,60 @@ function paintHarian(body) {
   dayScan(false);
 }
 
+// Urutan "paling perlu diingatkan": hari ini belum diisi, lalu terlambat terbanyak.
+const harianRank = (s) => !s ? 1e4 : s.none ? 2e4 : (s.today && s.today.loaded && !dayDone(s.today) ? 0 : 100) - s.late.length;
+
 function fillHarian(body) {
   const res = $("#day-res", body); if (!res) return;
   const keepFocus = document.activeElement?.id === "day-q";   // jangan rebut fokus saat admin mengetik
-  const st = LP.scan, ps = LP.ps || [];
+  const st = LP.scan, ps = LP.ps || [], T = todayNo();
   const dups = ps.filter((p) => p.docDup);
   const rows = ps.map((p) => ({ p, ka: kaById(p.kaId), s: docStats(p) }));
   const ready = rows.filter((r) => r.s);
   const noFolder = ready.filter((r) => r.s.none).length;
-  const started = ready.filter((r) => !r.s.none && r.s.total);
-  const d1 = started.filter((r) => r.s.streak >= 1).length;
-  const avg = started.length ? started.reduce((a, r) => a + r.s.streak, 0) / started.length : 0;
-  const allDone = started.filter((r) => !r.s.cur).length;
-  // sebaran day aktif
-  const byDay = new Map();
-  started.forEach((r) => { const k = r.s.cur ? r.s.cur.n : 999; byDay.set(k, (byDay.get(k) || 0) + 1); });
-  const dist = [...byDay.entries()].sort((a, b) => a[0] - b[0]);
-  const maxD = Math.max(1, ...dist.map(([, n]) => n));
+  const withDays = ready.filter((r) => !r.s.none && r.s.total);
+  const ref = withDays[0]?.s;                               // susunan day (sama untuk semua)
+  const todayDay = ref?.today;
+  const todayOk = withDays.filter((r) => r.s.today?.loaded && dayDone(r.s.today)).length;
+  const lateKnown = withDays.filter((r) => r.s.lateReady);
+  const noLate = lateKnown.filter((r) => !r.s.late.length).length;
+  const avg = lateKnown.length ? lateKnown.reduce((a, r) => a + r.s.done, 0) / lateKnown.length : 0;
+  // per day terbuka: berapa yang lengkap
+  const openNs = (ref?.days || []).filter((d) => d.n <= T).map((d) => d.n);
+  const perDay = openNs.map((n) => {
+    const have = withDays.map((r) => r.s.days.find((d) => d.n === n)).filter((d) => d?.loaded);
+    return { n, ok: have.filter(dayDone).length, of: have.length };
+  }).reverse();
   // tabel
   const q = keyName(LP.st.dq || ""), f = LP.st.df || "";
   const list = rows.filter((r) => (!q || keyName(r.p.nama).includes(q)) && (!f || (f === "-" ? !r.ka : r.ka?.id === f)))
-    .sort((a, b) => ((a.s?.cur?.n ?? (a.s ? 999 : 1000)) - (b.s?.cur?.n ?? (b.s ? 999 : 1000))) || coll.compare(a.p.nama, b.p.nama));
-  const prog = st?.running ? `<div class="dprog mono"><span>Memeriksa folder ${st.done}/${st.total} adek asuh · berjalan di latar, tab lain tetap bisa dipakai</span><div class="dprog__bar"><i style="width:${st.total ? Math.round(st.done / st.total * 100) : 0}%"></i></div></div>` : "";
+    .sort((a, b) => (harianRank(a.s) - harianRank(b.s)) || coll.compare(a.p.nama, b.p.nama));
+  const prog = st?.running ? `<div class="dprog mono"><span>${st.phase === 1 ? "Memeriksa day hari ini" : "Memeriksa day yang terlewat"} ${st.done}/${st.total} adek asuh · berjalan di latar, tab lain tetap bisa dipakai</span><div class="dprog__bar"><i style="width:${st.total ? Math.round(st.done / st.total * 100) : 0}%"></i></div></div>` : "";
+  const when = !ref ? "" : ref.before ? `Dokumentasi harian dimulai <b>${esc(dayDate(ref.days[0].n, true))}</b> (${esc(pretty(ref.days[0].nama))}).`
+    : todayDay ? `Hari ini <b>${esc(dayDate(T, true))}</b> = <b>${esc(pretty(todayDay.nama))}</b>.` : `Semua hari dokumentasi sudah lewat.`;
   const qEl = $("#day-q", res), caret = qEl?.selectionStart;
+  const todayCell = (s) => !s ? `<span class="dim">…</span>` : s.none ? `<span class="lp-miss">folder tidak ada</span>` : !s.total ? `<span class="dim">tanpa Day</span>`
+    : s.before ? `<span class="dim">belum mulai</span>` : !s.today ? `<span class="dim">-</span>` : !s.today.loaded ? `<span class="dim">…</span>`
+    : dayDone(s.today) ? `<span class="day-ok">${ICON.check} lengkap</span>` : `<b class="day-todo">belum</b>`;
   res.innerHTML = `
     ${prog}
+    ${when ? `<p class="lp-today mono">${ICON.clock}<span>${when}</span></p>` : ""}
     <div class="kpis">
-      ${kpi(`${d1}<small>/${started.length || ps.length}</small>`, "Day 01 lengkap", true)}
-      ${kpi(avg.toFixed(1), "Rata-rata day lengkap")}
-      ${kpi(allDone, "Semua day lengkap")}
+      ${kpi(`${todayOk}<small>/${withDays.length || ps.length}</small>`, todayDay ? `${esc(pretty(todayDay.nama))} (hari ini) lengkap` : "Day hari ini lengkap", true)}
+      ${kpi(lateKnown.length ? noLate : "…", "Tanpa day terlambat")}
+      ${kpi(lateKnown.length ? `${avg.toFixed(1)}<small>/${openNs.length}</small>` : "…", "Rata-rata day lengkap")}
       ${kpi(noFolder, "Folder tidak ada")}
     </div>
     <div class="dgrid">
       <section class="panel">
-        <h3 class="panel__title">Posisi day aktif</h3>
-        <p class="panel__sub">Berapa adek asuh yang sedang mengerjakan tiap day.</p>
-        ${dist.length ? `<ol class="rank">${dist.map(([n, c]) => `<li><span class="rank__name">${n === 999 ? "Semua lengkap" : `Day ${pad2(n)}`}</span><span class="rank__val">${c}</span><div class="bar"><i style="width:${(c / maxD) * 100}%"></i></div></li>`).join("")}</ol>` : `<p class="dim">${st?.running ? "Menunggu hasil pemeriksaan…" : "Belum ada data."}</p>`}
+        <h3 class="panel__title">Lengkap per day</h3>
+        <p class="panel__sub">Jumlah adek asuh yang day-nya sudah lengkap.</p>
+        ${perDay.length ? `<ol class="rank">${perDay.map(({ n, ok, of }) => `<li><span class="rank__name">Day ${pad2(n)} <small class="dim">${esc(dayDate(n))}</small></span><span class="rank__val">${ok}/${of || "…"}</span><div class="bar"><i style="width:${of ? (ok / of) * 100 : 0}%"></i></div></li>`).join("")}</ol>` : `<p class="dim">${ref?.before ? "Belum ada day yang dibuka." : st?.running ? "Menunggu hasil pemeriksaan…" : "Belum ada data."}</p>`}
       </section>
       <section class="panel">
-        <h3 class="panel__title">Paling tertinggal</h3>
-        <p class="panel__sub">Day aktif paling awal, untuk diingatkan.</p>
-        <ul class="todo">${list.filter((r) => r.s?.cur).slice(0, 8).map((r) => `<li><span class="todo__dot"></span><a class="todo__name" href="#/laporan/p/${esc(r.p.id)}">${lpName(r.p.nama)}</a><span class="todo__cat mono">${esc(pretty(r.s.cur.nama))}${r.ka ? ` · ${lpName(r.ka.nama)}` : ""}</span></li>`).join("") || `<li class="dim">-</li>`}</ul>
+        <h3 class="panel__title">Perlu diingatkan</h3>
+        <p class="panel__sub">Belum isi hari ini atau punya day terlambat.</p>
+        <ul class="todo">${list.filter((r) => r.s && !r.s.none && harianRank(r.s) < 100).slice(0, 8).map((r) => `<li><span class="todo__dot"></span><a class="todo__name" href="#/laporan/p/${esc(r.p.id)}">${lpName(r.p.nama)}</a><span class="todo__cat mono">${r.s.today && !dayDone(r.s.today) ? "hari ini belum" : ""}${r.s.today && !dayDone(r.s.today) && r.s.late.length ? " · " : ""}${r.s.late.length ? `${r.s.late.length} terlambat` : ""}${r.ka ? ` · ${lpName(r.ka.nama)}` : ""}</span></li>`).join("") || `<li class="dim">-</li>`}</ul>
       </section>
     </div>
     ${dups.length ? `<p class="upr__note">${ICON.alert}<span><b>${dups.length} nama punya 2 folder di PESERTA:</b> ${dups.map((p) => lpName(p.nama)).join(", ")}. Situs memakai folder yang berisi Day; gabungkan / hapus folder dobel di Drive supaya upload tidak terpecah.</span></p>` : ""}
@@ -749,14 +871,15 @@ function fillHarian(body) {
       <button type="button" class="btn btn--sm" data-csv="harian">${ICON.download} CSV</button>
     </div>
     <div class="tbl-wrap"><table class="tbl tbl--sm">
-      <thead><tr><th>Adek asuh</th><th>Kakak asuh</th><th>Day aktif</th><th class="td-num">Lengkap</th><th class="td-num">Foto</th><th class="td-num">Video</th><th></th></tr></thead>
+      <thead><tr><th>Adek asuh</th><th>Kakak asuh</th><th>Hari ini${todayDay ? ` (${esc(pretty(todayDay.nama))})` : ""}</th><th>Terlambat</th><th class="td-num">Lengkap</th><th class="td-num">Foto</th><th class="td-num">Video</th><th></th></tr></thead>
       <tbody>${list.map(({ p, ka, s }) => `<tr>
         <td class="td-name"><a href="#/laporan/p/${esc(p.id)}">${lpName(p.nama)}</a></td>
         <td>${ka ? lpName(ka.nama) : `<span class="dim">-</span>`}</td>
-        <td>${!s ? `<span class="dim">…</span>` : s.none ? `<span class="lp-miss">folder tidak ada</span>` : !s.total ? `<span class="dim">tanpa Day</span>` : s.cur ? `<b class="day-todo">${esc(pretty(s.cur.nama))}</b>` : `<span class="day-ok">${ICON.check} lengkap</span>`}</td>
-        <td class="td-num">${s && !s.none ? `${s.streak}/${s.total}` : ""}</td>
-        <td class="td-num">${s?.cur?.loaded ? s.cur.foto.length : ""}</td>
-        <td class="td-num">${s?.cur?.loaded ? s.cur.video.length : ""}</td>
+        <td>${todayCell(s)}</td>
+        <td>${!s || s.none || !s.total ? "" : !s.lateReady ? `<span class="dim">…</span>` : s.late.length ? `<span class="day-late">${s.late.map((d) => `Day ${pad2(d.n)}`).join(", ")}</span>` : `<span class="dim">-</span>`}</td>
+        <td class="td-num">${s && !s.none && s.total && s.lateReady ? `${s.done}/${s.open}` : ""}</td>
+        <td class="td-num">${s?.today?.loaded ? s.today.foto.length : ""}</td>
+        <td class="td-num">${s?.today?.loaded ? s.today.video.length : ""}</td>
         <td class="td-act"><a class="btn btn--sm" href="#/laporan/p/${esc(p.id)}">Buka ${ICON.arrow}</a></td>
       </tr>`).join("")}</tbody>
     </table></div>
@@ -800,30 +923,25 @@ function viewLaporan(r, token) {
 // ============================================================
 // VIEW: pilih peran
 // ============================================================
+// Halaman masuk: hanya peran milik pintu ini (lihat PORTAL), tanpa pilihan peran lain.
 function lpViewPick(token) {
   LP.dests.clear(); LP.lists.clear();
+  const t = {
+    peserta: ["Adek asuh", "Halo! <em>Siapa namamu?</em>", "Pilih namamu untuk upload dokumentasi harian dan video pose."],
+    ka: ["Kakak asuh", "Masuk <em>kakak asuh</em>", "Pilih namamu untuk upload dokumentasi harian, footage MV, dan video pose adek asuh."],
+    admin: ["Admin", "Masuk <em>admin</em>", "Monitoring semua KA &amp; adek asuh, QC pose, kelola hasil upload, pembagian KA, dan tambah adek asuh."],
+  }[PORTAL];
   app.innerHTML = `
-    <section class="dash lp lp-pick">
+    <section class="dash lp lp-pick" data-portal="${PORTAL}">
       <header class="dash__head"><div>
-        <span class="eyebrow mono"><span class="live"></span> Laporan pose &amp; MV</span>
-        <h1 class="dash__title lp__title">Masuk <em>sebagai…</em></h1>
+        <span class="eyebrow mono"><span class="live"></span> ${t[0]}</span>
+        <h1 class="dash__title lp__title">${t[1]}</h1>
       </div></header>
-      <p class="lp-pick__lede">Pilih peranmu. Setelah masuk, kamu hanya melihat halaman dan tombol upload yang kamu perlukan.</p>
-      <div class="dgrid lp-roles">
-        ${[["ka", "Kakak asuh", "Upload video mengarahkan pose & footage MV. Pantau progres adek asuh."],
-           ["peserta", "Adek asuh", "Upload video berpose dan lihat progres pose-mu."],
-           ["admin", "Admin", "Monitoring semua KA & adek asuh, QC pose, kelola hasil upload & pembagian KA."]].map(([k, t, d]) =>
-          `<button type="button" class="dcard lp-role" data-role="${k}"><span class="dcard__name">${t}</span><span class="dim">${d}</span><span class="lp-role__go">${ICON.arrow}</span></button>`).join("")}
-      </div>
+      <p class="lp-pick__lede">${t[2]}</p>
+      ${deadlineHTML()}
       <div id="lp-step"></div>
     </section>`;
-  const stepEl = $("#lp-step");
-  app.querySelector(".lp-roles").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-role]"); if (!b) return;
-    $$(".lp-role", app).forEach((x) => x.classList.toggle("is-on", x === b));
-    pickStep(b.dataset.role, stepEl, token);
-    stepEl.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "start" });
-  });
+  pickStep(PORTAL, $("#lp-step"), token);
 }
 
 async function pickStep(role, el, token) {
@@ -887,7 +1005,7 @@ function openWhoSheet() {
       <div class="lp-sheet__row">
         <a class="btn btn--sm" href="#/">${ICON.home} ${home}</a>
         <button type="button" class="btn btn--sm" id="lp-reload2">${ICON.refresh} Muat ulang data</button>
-        <button type="button" class="btn btn--sm btn--danger" id="lp-out">Ganti peran / keluar</button>
+        <button type="button" class="btn btn--sm btn--danger" id="lp-out">${u.role === "admin" ? "Keluar" : "Keluar / ganti nama"}</button>
       </div>
     </div>`, (el) => {
     $("#lp-out", el).addEventListener("click", () => { LP.user = null; lpSaveUser(); el._close(); goLaporan(); });
@@ -999,7 +1117,7 @@ async function fixPeserta(pId, btn) {
   const token = await adminToken(); if (!token) return;
   btn.disabled = true;
   try {
-    await lpApi("addPeserta", { token, names: [p.nama] });
+    await lpApi("addPeserta", { token, names: [p.nama], days: DAY_COUNT });
     forgetChildren(p.id); LP.pReq.delete(p.id);
     toast("Subfolder dilengkapi", "ok"); lpRerender();
   } catch (err) { toast(err.message, "err", null, 5000); btn.disabled = false; }
@@ -1038,6 +1156,67 @@ function openAddKA() {
       } catch (err) { $("#lp-addk-err", el).textContent = err.message; btn.disabled = false; }
     });
     setTimeout(() => $("#lp-addk-ta", el)?.focus(), 50);
+  });
+}
+
+// Admin: tambah adek asuh → POSE/<nama>/{MENGARAHKAN POSE, BERPOSE} + PESERTA/<nama>/Day 01…/{FOTO, VIDEO}.
+// Nama yang sudah ada tidak digandakan: foldernya hanya dilengkapi.
+function openAddPeserta() {
+  if (!UP_ON) return toast("Butuh Apps Script terpasang untuk membuat folder.", "err");
+  const kas = LP.kas || [];
+  openSheet(`Tambah <em>adek asuh</em>`, `<form class="lp-form" id="lp-addp">
+      <p class="dim">Membuat folder <b>POSE/&lt;nama&gt;</b> (Mengarahkan pose &amp; Berpose) dan <b>PESERTA/&lt;nama&gt;</b> berisi Day 01–Day ${pad2(DAY_COUNT)} (FOTO &amp; VIDEO). Nama yang sudah terdaftar hanya dilengkapi foldernya.</p>
+      <label class="lp-lbl"><span class="mono dim">Nama adek asuh (satu per baris)</span>
+        <textarea class="input lp-ta" id="lp-addp-ta" rows="6" placeholder="Budi Santoso&#10;Sari Dewi" required></textarea></label>
+      <label class="lp-lbl"><span class="mono dim">Kakak asuh (opsional)</span>
+        <select class="input" id="lp-addp-ka"><option value="">Belum dibagi</option>${kas.map((k) => `<option value="${esc(k.nama)}">${lpName(k.nama)}</option>`).join("")}</select></label>
+      <p class="mono dim" id="lp-addp-info"></p>
+      <button type="submit" class="btn btn--accent">Tambahkan ${ICON.arrow}</button>
+      <p class="lp-err" id="lp-addp-err" role="alert"></p>
+    </form>`, (el) => {
+    const ta = $("#lp-addp-ta", el), info = $("#lp-addp-info", el);
+    const parse = () => {
+      const seen = new Set(), out = [];
+      ta.value.split(/\r?\n/).map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean).forEach((n) => {
+        const k = keyName(n); if (!k || seen.has(k)) return; seen.add(k);
+        const have = (LP.ps || []).find((p) => keyName(p.nama) === k);
+        out.push({ nama: have ? have.nama : n, have });
+      });
+      return out;
+    };
+    ta.addEventListener("input", () => {
+      const l = parse(), old = l.filter((x) => x.have).length;
+      info.textContent = l.length ? `${l.length} nama · ${l.length - old} baru${old ? ` · ${old} sudah ada (dilengkapi)` : ""}` : "";
+    });
+    $("#lp-addp", el).addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = e.currentTarget.querySelector("button[type=submit]"), err = $("#lp-addp-err", el);
+      const list = parse(); if (!list.length) return;
+      if (list.length > 60) { err.textContent = "Maksimal 60 nama sekali tambah."; return; }
+      btn.disabled = true; err.textContent = "";
+      const token = await adminToken(); if (!token) { btn.disabled = false; return; }
+      const ka = $("#lp-addp-ka", el).value;
+      let made = 0, done = 0;
+      try {
+        // 3 nama per panggilan: membuat ±37 folder per orang di Drive butuh waktu.
+        for (let i = 0; i < list.length; i += 3) {
+          const part = list.slice(i, i + 3);
+          info.textContent = `Membuat folder ${done + 1}–${done + part.length} dari ${list.length}… (jangan tutup)`;
+          const d = await lpApi("addPeserta", { token, names: part.map((x) => x.nama), ka, days: DAY_COUNT });
+          made += d.items.filter((x) => x.created).length; done += part.length;
+        }
+        list.forEach((x) => { if (x.have) { forgetChildren(x.have.id); LP.pReq.delete(x.have.id); LP.pData.delete(x.have.id); LP.docs.delete(x.have.id); if (x.have.docId) forgetChildren(x.have.docId); } });
+        forgetChildren(POSE_ID); forgetChildren(PESERTA_ID); LP.kas = LP.ps = null;
+        el._close();
+        toast(`${made} adek asuh baru ditambahkan${done - made ? ` · ${done - made} dilengkapi` : ""}`, "ok");
+        lpRerender();
+      } catch (e2) {
+        err.textContent = `${e2.message}${done ? ` (${done} nama pertama sudah dibuat)` : ""}`;
+        info.textContent = ""; btn.disabled = false;
+        if (done) { forgetChildren(POSE_ID); forgetChildren(PESERTA_ID); LP.kas = LP.ps = null; }
+      }
+    });
+    setTimeout(() => ta.focus(), 50);
   });
 }
 
@@ -1166,7 +1345,7 @@ async function lpViewKA(kaId, token) {
   paint();
   // Dokumentasi harian KA sendiri (semua day), lalu status day aktif tiap adek asuh (antrian latar).
   lpLoadDocs(ka, "all").catch(() => {}).then(() => { if (token === routeToken) paint(); });
-  Promise.all(members(ka.id).map((p) => lpLoadDocs(p, "current").catch(() => {})))
+  Promise.all(members(ka.id).map((p) => lpLoadDocs(p, "open").catch(() => {})))
     .then(() => { if (token === routeToken) paint(); });
 
   function paint() {
@@ -1277,7 +1456,7 @@ async function lpViewKADay(kaId, dayId, token) {
     ka = kaById(kaId);
     if (!ka) throw new Error("Kakak asuh tidak ditemukan di folder Kakak Pembimbing.");
     if (token !== routeToken) return;
-    if (LP.docs.get(ka.id)?.all) paint();
+    if (LP.docs.has(ka.id)) paint();
     await lpLoadDocs(ka, "all");
   } catch (err) {
     if (token !== routeToken) return;
@@ -1310,7 +1489,7 @@ async function lpViewAdmin(tab, token) {
   // Di HP tab bisa digeser: pastikan tab aktif terlihat.
   const bar = $(".dtabs"), on = $(".dtab.is-on");
   if (bar && on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft += on.getBoundingClientRect().left - bar.getBoundingClientRect().left - (bar.clientWidth - on.offsetWidth) / 2;
-  if (UP_ON) $(".dash__ctrl").insertAdjacentHTML("afterbegin", `<button type="button" class="btn btn--sm" data-add-ka>${ICON.plus} Tambah KA</button>`);
+  if (UP_ON) $(".dash__ctrl").insertAdjacentHTML("afterbegin", `<button type="button" class="btn btn--sm btn--accent" data-add-p>${ICON.plus} Tambah adek asuh</button><button type="button" class="btn btn--sm" data-add-ka>${ICON.plus} Tambah KA</button>`);
   if (!(LP.user.exp > Date.now())) {
     body.insertAdjacentHTML("beforebegin", `<p class="upr__note">${ICON.alert}<span>Sesi admin habis. Data tetap bisa dilihat; QC, hapus &amp; pembagian akan meminta password lagi.</span></p>`);
   }
@@ -1772,10 +1951,13 @@ function exportCSV(kind) {
     head = ["Kakak asuh", "Adek asuh", `Capai >=${POSE_TIERS[0]}`, "Pose lolos", "Rata-rata", "Footage MV", `MV >=${MV_MIN}`, "Antre QC"];
     rows = (LP.kas || []).map((ka) => { const s = kaStats(ka); return [pretty(ka.nama), s.peserta, s.reach, s.lolos, s.avg.toFixed(1), s.mv, s.mvOk ? "Ya" : "Belum", s.wait]; });
   } else if (kind === "harian") {
-    head = ["Adek asuh", "Kakak asuh", "Day aktif", "Day lengkap berurutan", "Jumlah day", "Foto (day aktif)", "Video (day aktif)"];
-    rows = (LP.ps || []).map((p) => { const s = docStats(p) || {}; const ka = kaById(p.kaId);
-      return [pretty(p.nama), ka ? pretty(ka.nama) : "", s.none ? "folder tidak ada" : s.cur ? s.cur.nama : s.total ? "Semua lengkap" : "-",
-        s.streak ?? "", s.total ?? "", s.cur?.loaded ? s.cur.foto.length : "", s.cur?.loaded ? s.cur.video.length : ""]; });
+    head = ["Adek asuh", "Kakak asuh", "Day hari ini", "Status hari ini", "Day terlambat", "Day lengkap", "Day terbuka", "Foto hari ini", "Video hari ini"];
+    rows = (LP.ps || []).map((p) => { const s = docStats(p); const ka = kaById(p.kaId);
+      if (!s) return [pretty(p.nama), ka ? pretty(ka.nama) : "", "", "belum diperiksa", "", "", "", "", ""];
+      if (s.none) return [pretty(p.nama), ka ? pretty(ka.nama) : "", "", "folder tidak ada", "", "", "", "", ""];
+      const t = s.today;
+      return [pretty(p.nama), ka ? pretty(ka.nama) : "", t ? t.nama : "", !t ? (s.before ? "belum mulai" : "-") : !t.loaded ? "belum diperiksa" : dayDone(t) ? "lengkap" : "belum",
+        s.lateReady ? s.late.map((d) => d.nama).join("; ") : "belum diperiksa", s.lateReady ? s.done : "", s.open, t?.loaded ? t.foto.length : "", t?.loaded ? t.video.length : ""]; });
   } else if (kind === "pembagian") {
     head = ["Kakak asuh", "Adek asuh"];
     rows = (LP.ps || []).map((p) => [pendKa(p), p.nama]).sort((a, b) => coll.compare(a[0] || "~", b[0] || "~") || coll.compare(a[1], b[1]));

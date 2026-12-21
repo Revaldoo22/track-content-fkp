@@ -1475,3 +1475,36 @@ body:not([data-role="admin"]) .nav__search { display: none; }
   .lp-plist { grid-template-columns: 1fr; }
 }
 .tl__tbl > summary { display: inline-flex; align-items: center; min-height: 40px; cursor: pointer; }
+
+/* ============================================================
+   DAY MENGIKUTI TANGGAL · TAMBAH ADEK ASUH
+   ============================================================ */
+.pill svg { width: 12px; height: 12px; flex: none; }
+.hub-tile.is-lock { cursor: default; background: var(--bg); border-style: dashed; opacity: .78; }
+.hub-tile.is-lock:hover { transform: none; border-color: var(--line-2); }
+.hub-tile.is-lock .hub-tile__name { color: var(--mute); }
+.hub-tile.is-late { border-color: rgba(var(--danger-rgb), .45); }
+.hub-tile.is-late .hub-tile__ic { background: rgba(var(--danger-rgb), .1); color: var(--danger); }
+.hub-todo--wait { background: var(--bg-2); color: var(--ink); border: 1.5px dashed rgba(var(--accent-rgb), .45); box-shadow: none; }
+.hub-todo--wait .eyebrow { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); }
+.hub-todo--wait .eyebrow svg { width: 15px; height: 15px; }
+.hub-todo--wait .hub-todo__title { color: var(--ink); font-size: clamp(24px, 5.4vw, 34px); }
+.hub-todo--wait .hub-todo__need { color: var(--ink-2); }
+.hub-todo--ok .hub-todo__need a { color: inherit; font-weight: 600; text-decoration: underline; }
+.hub-late { margin: -12px 0 28px; padding: 14px 16px; border-radius: 18px; background: rgba(var(--danger-rgb), .06); border: 1px solid rgba(var(--danger-rgb), .25); }
+.hub-late__t { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 10px; color: var(--danger); font-size: 14px; }
+.hub-late__t svg { width: 17px; height: 17px; flex: none; margin-top: 1px; }
+.hub-late__list { display: flex; flex-wrap: wrap; gap: 8px; }
+.hub-late__d { display: inline-flex; flex-direction: column; justify-content: center; min-height: 44px; padding: 6px 14px; border-radius: 12px; background: var(--bg-2); border: 1px solid rgba(var(--danger-rgb), .35); color: var(--ink); font-weight: 600; text-decoration: none; line-height: 1.2; }
+.hub-late__d small { font-weight: 400; font-size: 12px; color: var(--mute); }
+.hub-late__d:hover, .hub-late__d:focus-visible { border-color: var(--danger); }
+.day-head.is-late { border-color: rgba(var(--danger-rgb), .45); }
+.day-head.is-lock { border-style: dashed; background: var(--bg); }
+.day-late { color: var(--danger); font-weight: 600; }
+.lp-today { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: 13px; color: var(--ink-2); }
+.lp-today svg { width: 16px; height: 16px; color: var(--accent); flex: none; }
+.rank__name small { font-family: var(--mono); font-size: 11px; margin-left: 6px; }
+.lp-lbl { display: grid; gap: 6px; }
+.lp-lbl .mono { font-size: 12px; }
+.hub-todo__top { flex-wrap: wrap; row-gap: 8px; }
+.hub-todo__top .pill { flex: none; white-space: nowrap; }

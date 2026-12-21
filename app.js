@@ -52,6 +52,7 @@ const ICON = {
   install: sv(`<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><rect x="3" y="17" width="18" height="4" rx="1.5"/>`),
   share: sv(`<path d="M12 3v12"/><path d="m8 7 4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>`),
   plusSq: sv(`<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/>`),
+  lock: sv(`<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/>`),
   trash: sv(`<path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l1 13h9l1-13"/>`),
   star: sv(`<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>`),
   check: sv(`<path d="M20 6 9 17l-5-5"/>`),
@@ -693,7 +694,7 @@ function registerSW() {
   if (!("serviceWorker" in navigator) || !/^https?:$/.test(location.protocol)) return;
   addEventListener("load", async () => {
     try {
-      const reg = await navigator.serviceWorker.register("sw.js");
+      const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
       const offerUpdate = (w) => toast("Versi baru tersedia", "", {
         label: "Muat ulang", fn: () => w.postMessage("skipWaiting"),
       });
