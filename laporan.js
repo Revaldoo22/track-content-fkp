@@ -270,8 +270,8 @@ const lpName = (s) => esc(pretty(s));
 const qcPill = (f) => f.qc === "lolos" ? `<span class="pill pill--ok">Lolos</span>`
   : f.qc === "tolak" ? `<span class="pill pill--empty">Ditolak</span>` : `<span class="pill pill--wait">Menunggu QC</span>`;
 const levelPill = (s) => s.level
-  ? `<span class="pill pill--ok">Level ${s.level} · ≥${POSE_TIERS[s.level - 1]}</span>`
-  : `<span class="pill pill--empty">Belum ${POSE_TIERS[0]}</span>`;
+  ? `<span class="pill pill--ok" title="${s.lolos} pose lolos QC">Level ${s.level} · ≥${POSE_TIERS[s.level - 1]} pose</span>`
+  : `<span class="pill pill--empty" title="Belum mencapai ${POSE_TIERS[0]} pose lolos QC">Belum ${POSE_TIERS[0]} pose</span>`;
 const mvPill = (n) => n >= MV_MIN ? `<span class="pill pill--ok">Tercapai</span>` : `<span class="pill pill--fail">Kurang ${MV_MIN - n}</span>`;
 const fmtDay = (iso) => iso ? new Date(iso).toLocaleDateString("id-ID", { day: "numeric", month: "short" }) : "";
 const byNewest = (l) => l.slice().sort((a, b) => (b.at || "").localeCompare(a.at || ""));
@@ -283,6 +283,16 @@ function tierTrack(s, big = false) {
   return `<div class="tier${big ? " tier--big" : ""}" role="img" aria-label="${s.lolos} pose lolos QC, ${s.pairs} pose terkumpul, target ${POSE_TIERS.join(" / ")}">
     <div class="tier__bar"><i class="tier__got" style="width:${w(s.pairs)}%"></i><i class="tier__ok" style="width:${w(s.lolos)}%"></i></div>
     <div class="tier__ticks mono">${POSE_TIERS.map((t) => `<span class="${s.lolos >= t ? "is-on" : ""}" style="left:${(t / TIER_MAX) * 100}%">${t}</span>`).join("")}</div>
+  </div>`;
+}
+// Progres pose ringkas (kartu adek asuh): jumlah lolos QC menuju target berikutnya.
+function poseProg(s) {
+  const goal = s.next || TIER_MAX;
+  const pending = s.pairs - s.lolos;
+  return `<div class="lp-prog">
+    <div class="lp-prog__top"><span>Pose lolos QC</span><b>${s.lolos}<small> / ${goal}</small></b></div>
+    <div class="bar" role="img" aria-label="${s.lolos} dari ${goal} pose lolos QC"><i style="width:${Math.min(100, (s.lolos / goal) * 100)}%"></i></div>
+    <p class="lp-prog__sub">${s.next ? `${s.next - s.lolos} pose lagi untuk target ${s.next}` : `Semua target (${POSE_TIERS.join(" / ")}) tercapai`}${pending > 0 ? ` · ${pending} pose belum lolos QC` : ""}</p>
   </div>`;
 }
 const mvBar = (n) => `<div class="bar" role="img" aria-label="${n} dari ${MV_MIN} footage"><i style="width:${Math.min(100, (n / MV_MIN) * 100)}%"></i></div>`;
@@ -734,12 +744,12 @@ function dayLine(p) {
   if (!s) return `<span class="mono dim">Dokumentasi: memuat…</span>`;
   if (!s.total) return `<span class="mono dim">Dokumentasi: belum ada folder Day</span>`;
   if (s.before) return `<span class="mono dim">Dokumentasi mulai ${esc(dayDate(s.days[0].n))}</span>`;
-  const late = s.late.length ? ` · <b class="day-late">${s.late.length} terlambat</b>` : "";
+  const late = s.late.length ? ` · <b class="day-late">${s.late.length} day terlambat</b>` : "";
   if (s.today) {
     const t = s.today;
     if (!t.loaded) return `<span class="mono dim">Hari ini ${esc(pretty(t.nama))}: memuat…</span>`;
-    return dayDone(t) ? `<span class="mono"><span class="day-ok">${ICON.check} ${esc(pretty(t.nama))} lengkap</span>${late}</span>`
-      : `<span class="mono">Hari ini <b class="day-todo">${esc(pretty(t.nama))}</b> belum diisi${late}</span>`;
+    return dayDone(t) ? `<span class="mono"><span class="day-ok">${ICON.check} Dokumentasi hari ini (${esc(pretty(t.nama))}) lengkap</span>${late}</span>`
+      : `<span class="mono">Dokumentasi hari ini (<b class="day-todo">${esc(pretty(t.nama))}</b>) belum diisi${late}</span>`;
   }
   return `<span class="mono">${s.done}/${s.total} day lengkap${late}</span>`;
 }
@@ -1392,8 +1402,12 @@ async function lpViewKA(kaId, token) {
               <a class="lp-pc__name" href="#/laporan/p/${esc(p.id)}"><span class="lp-who__av">${esc(initials(p.nama))}</span><span>${lpName(p.nama)}</span></a>
               ${levelPill(x)}
             </div>
-            ${tierTrack(x)}
-            <div class="dcard__row mono"><span>Mengarahkan <b>${x.ajar}</b></span><span>Berpose <b>${x.pose}</b></span><span>Lolos <b>${x.lolos}</b>/${x.pairs}</span>${x.wait ? `<span>QC <b>${x.wait}</b> antre</span>` : ""}</div>
+            ${poseProg(x)}
+            <dl class="lp-stats">
+              <div><dt>Video mengarahkan</dt><dd>${x.ajar}</dd></div>
+              <div><dt>Video berpose</dt><dd>${x.pose}</dd></div>
+              <div><dt>Antre QC</dt><dd>${x.wait}</dd></div>
+            </dl>
             <div class="lp-dayline">${dayLine(p)}</div>
             ${x.missing ? `<p class="lp-miss dim">${ICON.alert} Subfolder ${!d.ajarId ? esc(SUB_AJAR) : esc(SUB_POSE)} belum ada${isAdmin() && UP_ON ? ` <button type="button" class="btn btn--sm btn--ghost" data-fix-p="${esc(p.id)}">Lengkapi</button>` : " (hubungi admin)"}</p>` : ""}
             <div class="lp-pc__act">

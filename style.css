@@ -1507,3 +1507,21 @@ body:not([data-role="admin"]) .nav__search { display: none; }
 .day-head__pills .hub-tile__now { margin-left: 0; height: 24px; font-size: 12px; vertical-align: 0; }
 .hub-todo__steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 15px; line-height: 1.45; color: var(--ink-2); }
 .hub-todo__steps li::marker { color: var(--accent); }
+
+/* Kartu adek asuh (halaman KA): progres pose yang menjelaskan dirinya sendiri */
+.pill { white-space: nowrap; }
+.lp-pc__top { align-items: flex-start; }
+.lp-pc__top .pill { flex: none; margin-top: 4px; }
+.lp-pc__name { line-height: 1.3; }
+.lp-prog { display: grid; gap: 8px; }
+.lp-prog__top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--ink-2); }
+.lp-prog__top b { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); }
+.lp-prog__top small { font-size: 14px; font-weight: 500; color: var(--mute); }
+.lp-prog .bar { height: 10px; }
+.lp-prog__sub { margin: 0; font-size: 13px; color: var(--mute); }
+.lp-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.lp-stats > div { padding: 10px 10px 8px; border-radius: 12px; background: var(--bg-3); min-width: 0; }
+.lp-stats dt { font-size: 11.5px; line-height: 1.25; color: var(--mute); }
+.lp-stats dd { margin: 4px 0 0; font-size: 18px; font-weight: 600; color: var(--ink); }
+.lp-dayline { padding: 10px 12px; border-radius: 12px; background: var(--bg-3); }
+.lp-dayline .mono { font-family: inherit; text-transform: none; letter-spacing: 0; font-size: 13.5px; line-height: 1.4; }
