@@ -1478,6 +1478,7 @@ body:not([data-role="admin"]) .nav__search { display: none; }
 .hub-todo--wait .eyebrow svg { width: 15px; height: 15px; }
 .hub-todo--wait .hub-todo__title { color: var(--ink); font-size: clamp(24px, 5.4vw, 34px); }
 .hub-todo--wait .hub-todo__need { color: var(--ink-2); }
+.hub-todo--wait .hub-todo__need b, .hub-todo--wait .hub-todo__need a { color: var(--ink); }
 .hub-todo--ok .hub-todo__need a { color: inherit; font-weight: 600; text-decoration: underline; }
 .hub-late { margin: -12px 0 28px; padding: 14px 16px; border-radius: 18px; background: rgba(var(--danger-rgb), .06); border: 1px solid rgba(var(--danger-rgb), .25); }
 .hub-late__t { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 10px; color: var(--danger); font-size: 14px; }
