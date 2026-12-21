@@ -634,8 +634,12 @@ function todoHTML(p, { own, canUp, base }) {
     const f = ds.days[0];
     card = `<section class="hub-todo hub-todo--wait">
       <div class="hub-todo__top"><span class="eyebrow mono">${ICON.clock} Belum dimulai</span></div>
-      <h2 class="hub-todo__title">${esc(pretty(f.nama))} mulai ${esc(dayDate(f.n, true))}</h2>
-      <p class="hub-todo__need">Setiap hari ada satu day: ${esc(pretty(f.nama))} = ${esc(dayDate(f.n))}, Day berikutnya = hari berikutnya. Semua folder day sudah bisa diisi; upload minimal <b>${esc(cfgNeed())}</b> per day.</p>
+      <h2 class="hub-todo__title">Dokumentasi harian mulai ${esc(dayDate(f.n, true))}</h2>
+      <ul class="hub-todo__steps">
+        <li>${esc(pretty(f.nama))} = ${esc(dayDate(f.n, true))}, ${esc(pretty(ds.days[1]?.nama || "Day 02"))} = ${esc(dayDate(f.n + 1, true))}, dan seterusnya.</li>
+        <li>Setiap day: upload minimal ${esc(cfgNeed())}.</li>
+        <li>Semua folder day sudah bisa diisi dari sekarang.</li>
+      </ul>
     </section>`;
   } else if (t && !dayDone(t)) {
     card = `<section class="hub-todo">
