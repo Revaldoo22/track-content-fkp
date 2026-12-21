@@ -1444,19 +1444,8 @@ body:not([data-role="admin"]) .nav__search { display: none; }
 }
 
 /* ============================================================
-   DEADLINE · HAPUS FILE · CARI ADEK ASUH (KA)
+   HAPUS FILE · CARI ADEK ASUH (KA)
    ============================================================ */
-.lp-dl { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 16px 0 18px; padding: 12px 16px; border-radius: 14px; background: rgba(var(--accent-rgb), .07); border: 1px solid rgba(var(--accent-rgb), .22); color: var(--ink-2); font-size: 14px; line-height: 1.4; }
-.lp-dl svg { width: 18px; height: 18px; flex: none; color: var(--accent); }
-.lp-dl > span { flex: 1 1 200px; }
-.lp-dl b { color: var(--ink); }
-.lp-dl__left { padding: 4px 12px; border-radius: 999px; background: var(--accent); color: var(--accent-ink) !important; font-size: 13px; white-space: nowrap; }
-.lp-dl.is-hot { background: rgba(var(--warn-rgb), .09); border-color: rgba(var(--warn-rgb), .35); }
-.lp-dl.is-hot svg { color: var(--warn); }
-.lp-dl.is-hot .lp-dl__left { background: var(--warn); color: #fff !important; }
-.lp-dl.is-late { background: rgba(var(--danger-rgb), .07); border-color: rgba(var(--danger-rgb), .3); }
-.lp-dl.is-late svg { color: var(--danger); }
-.lp-dl.is-late .lp-dl__left { background: var(--danger); color: #fff !important; }
 
 .lpm__act { margin-left: auto; }
 .qbtn--del:hover, .qbtn--del:focus-visible { background: var(--danger); border-color: var(--danger); color: #fff; }
@@ -1471,7 +1460,6 @@ body:not([data-role="admin"]) .nav__search { display: none; }
 .lp-prow__n small { font-size: 12px; font-weight: 400; }
 .lp-prow > svg { width: 16px; height: 16px; flex: none; color: var(--mute); }
 @media (max-width: 640px) {
-  .lp-dl { font-size: 13px; padding: 10px 12px; }
   .lp-plist { grid-template-columns: 1fr; }
 }
 .tl__tbl > summary { display: inline-flex; align-items: center; min-height: 40px; cursor: pointer; }
@@ -1508,3 +1496,11 @@ body:not([data-role="admin"]) .nav__search { display: none; }
 .lp-lbl .mono { font-size: 12px; }
 .hub-todo__top { flex-wrap: wrap; row-gap: 8px; }
 .hub-todo__top .pill { flex: none; white-space: nowrap; }
+
+/* Day hari ini: selalu disorot, lengkap atau belum */
+.hub-tile.is-today { border: 2px solid var(--accent); background: rgba(var(--accent-rgb), .08); box-shadow: 0 0 0 4px rgba(var(--accent-rgb), .16), 0 16px 32px -18px rgba(var(--accent-rgb), .55); }
+.hub-tile.is-today.is-ok .hub-tile__ic { background: var(--ok); color: #fff; }
+.hub-tile__now { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; margin-left: 4px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 600; letter-spacing: 0; vertical-align: 3px; white-space: nowrap; }
+.day-head.is-today { border: 2px solid var(--accent); box-shadow: 0 0 0 4px rgba(var(--accent-rgb), .14); }
+.day-head__pills { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.day-head__pills .hub-tile__now { margin-left: 0; height: 24px; font-size: 12px; vertical-align: 0; }

@@ -55,11 +55,8 @@ const POSE_TIERS = [7, 15, 20];
 // Minimal footage MV per KA.
 const MV_MIN = 30;
 // Dokumentasi harian mengikuti tanggal (WIB): DAY1_DATE = Day 01, besoknya Day 02, dst.
-// Day hari ini = tugas; day lalu yang kosong = "Terlambat" (masih bisa diisi);
-// day yang belum tiba terkunci.
+// Semua day selalu terbuka (boleh diisi kapan saja). Day hari ini disorot sebagai tugas;
+// day lalu yang kosong ditandai "Terlambat".
 const DAY1_DATE = "2026-12-23";
 // Jumlah folder Day yang dibuat saat admin menambah adek asuh (Day 01 … Day 11).
 const DAY_COUNT = 11;
-
-// Batas akhir semua upload laporan (pose, MV, dokumentasi harian). Akhir hari, WIB.
-const DEADLINE = "2027-01-02T23:59:59+07:00";

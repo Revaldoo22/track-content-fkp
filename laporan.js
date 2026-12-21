@@ -304,18 +304,6 @@ const destAjar = (p) => { const d = pd(p); return { id: d.ajarId, ids: [POSE_ID,
 const destPose = (p) => { const d = pd(p); return { id: d.poseId, ids: [POSE_ID, p.id, d.poseId], nama: `Berpose · ${pretty(p.nama)}`, only: "video", miss: SUB_POSE }; };
 const destMv = (ka) => ({ id: ka.clipId, ids: [MV_ID, ka.mvId, ka.clipId], nama: `HASIL CLIP · ${pretty(ka.nama)}`, only: "video", miss: "HASIL CLIP" });
 
-// Deadline upload (DEADLINE di data.js), dihitung per tanggal WIB.
-function deadlineHTML() {
-  const end = new Date(typeof DEADLINE === "string" ? DEADLINE : "");
-  if (isNaN(end)) return "";
-  const day = (t) => Math.floor((t + 7 * 3600e3) / 864e5);
-  const left = day(end.getTime()) - day(Date.now());
-  const tgl = end.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" });
-  const late = Date.now() > end.getTime();
-  const st = late ? "Sudah lewat" : left <= 0 ? "Hari ini terakhir!" : left === 1 ? "Besok!" : `${left} hari lagi`;
-  return `<p class="lp-dl ${late ? "is-late" : left <= 3 ? "is-hot" : ""}">${ICON.clock}<span>Deadline upload <b>${esc(tgl)}</b></span><b class="lp-dl__left">${st}</b></p>`;
-}
-
 // Kartu video (gaya .m dari arsip) + status QC + tombol admin.
 function lpCard(f, k, listKey, sub = "", qcable = true) {
   const t = thumbAt(f.thumb, 480);
@@ -439,7 +427,6 @@ function lpShell({ eyebrow = "Laporan pose & MV", title, crumbs = "", tabs = "" 
           <button type="button" class="btn btn--sm" id="lp-reload">${ICON.refresh} Hitung ulang</button>
         </div>
       </header>
-      ${LP.user ? deadlineHTML() : ""}
       ${UP_ON ? "" : `<p class="upr__note lp__note">${ICON.alert}<span><b>Upload dari web belum aktif.</b> Tombol upload sementara membuka folder di Google Drive. Admin: pasang Apps Script lalu isi <code>UPLOAD_ENDPOINT</code> di data.js.</span></p>`}
       <div class="dprog mono" id="lp-prog"></div>
       ${tabs}
@@ -565,13 +552,13 @@ const dayDate = (n, long) => new Date(dayTime(n)).toLocaleDateString("id-ID",
   long ? { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Jakarta" } : { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Jakarta" });
 const dayWhen = (d) => { const t = todayNo(); return d.n < t ? "past" : d.n === t ? "today" : "future"; };
 
-// Muat isi day yang SUDAH dibuka (≤ hari ini); day yang belum tiba tidak dibaca.
-//   "all"   = semua day terbuka, prioritas tinggi (halaman pemilik)
+// Semua day terbuka (boleh diisi kapan saja); day hari ini disorot.
+//   "all"   = semua day, prioritas tinggi (halaman pemilik)
 //   "today" = hanya day hari ini, antrian latar (pindai admin tahap 1)
 //   "open"  = semua day terbuka, antrian latar (KA & pindai admin tahap 2)
 function lpLoadDocs(p, mode = "open") {
   const have = LP.docs.get(p.id), T = todayNo();
-  const need = (d) => d.n <= T && (mode !== "today" || d.n === T);
+  const need = (d) => mode === "all" || (d.n <= T && (mode !== "today" || d.n === T));
   if (have && !have.none && have.days.filter(need).every((d) => d.loaded)) return Promise.resolve(have);
   if (have?.none) return Promise.resolve(have);
   const key = p.id + ":" + mode;
@@ -616,10 +603,9 @@ function docStats(p) {
 }
 const dayPill = (d) => {
   const w = dayWhen(d);
-  if (w === "future") return `<span class="pill">Terkunci</span>`;
   if (!d.loaded) return `<span class="pill">memuat…</span>`;
   if (dayDone(d)) return `<span class="pill pill--ok">Lengkap</span>`;
-  return w === "today" ? `<span class="pill pill--fail">Hari ini</span>` : `<span class="pill pill--empty">Terlambat</span>`;
+  return w === "today" ? `<span class="pill pill--fail">Harus diisi</span>` : w === "past" ? `<span class="pill pill--empty">Terlambat</span>` : `<span class="pill">Belum</span>`;
 };
 
 const destDay = (p, d, kind) => {
@@ -629,7 +615,7 @@ const destDay = (p, d, kind) => {
 };
 
 function dayUps(p, d, canUp, big) {
-  if (!canUp || !d.loaded || dayWhen(d) === "future") return "";
+  if (!canUp || !d.loaded) return "";
   return upBtn(destDay(p, d, "foto"), "Upload foto", big ? "btn btn--accent btn--up" : "btn btn--sm")
     + upBtn(destDay(p, d, "video"), "Upload video", big ? "btn btn--accent btn--up" : "btn btn--sm");
 }
@@ -648,8 +634,8 @@ function todoHTML(p, { own, canUp, base }) {
     const f = ds.days[0];
     card = `<section class="hub-todo hub-todo--wait">
       <div class="hub-todo__top"><span class="eyebrow mono">${ICON.clock} Belum dimulai</span></div>
-      <h2 class="hub-todo__title">${esc(pretty(f.nama))} dibuka ${esc(dayDate(f.n, true))}</h2>
-      <p class="hub-todo__need">Setiap hari ada satu day: ${esc(pretty(f.nama))} = ${esc(dayDate(f.n))}, Day berikutnya = hari berikutnya. Upload minimal <b>${esc(cfgNeed())}</b> per hari.</p>
+      <h2 class="hub-todo__title">${esc(pretty(f.nama))} mulai ${esc(dayDate(f.n, true))}</h2>
+      <p class="hub-todo__need">Setiap hari ada satu day: ${esc(pretty(f.nama))} = ${esc(dayDate(f.n))}, Day berikutnya = hari berikutnya. Semua folder day sudah bisa diisi; upload minimal <b>${esc(cfgNeed())}</b> per day.</p>
     </section>`;
   } else if (t && !dayDone(t)) {
     card = `<section class="hub-todo">
@@ -666,7 +652,7 @@ function todoHTML(p, { own, canUp, base }) {
   } else if (ds.after && !ds.late.length && ds.lateReady) {
     card = `<section class="hub-todo hub-todo--ok"><span class="hub-todo__ic">${ICON.check}</span><div><h2 class="hub-todo__title">Semua day selesai!</h2><p class="hub-todo__need">Keren, ${ds.done}/${ds.total} day dokumentasi sudah terisi.</p></div></section>`;
   } else if (ds.after) {
-    card = `<section class="hub-todo hub-todo--wait"><div class="hub-todo__top"><span class="eyebrow mono">${ICON.clock} Hari dokumentasi sudah selesai</span></div><h2 class="hub-todo__title">${ds.done}/${ds.total} day lengkap</h2><p class="hub-todo__need">Lengkapi day yang masih terlambat di bawah sebelum deadline.</p></section>`;
+    card = `<section class="hub-todo hub-todo--wait"><div class="hub-todo__top"><span class="eyebrow mono">${ICON.clock} Hari dokumentasi sudah selesai</span></div><h2 class="hub-todo__title">${ds.done}/${ds.total} day lengkap</h2><p class="hub-todo__need">Lengkapi day yang masih terlambat di bawah.</p></section>`;
   }
   const late = ds.late.length ? `<section class="hub-late" aria-label="Day terlambat">
       <p class="hub-late__t">${ICON.alert}<span><b>${ds.late.length} day terlambat</b>, masih bisa diisi:</span></p>
@@ -681,9 +667,11 @@ function dayTiles(p, base) {
   const ds = docStats(p), tiles = [];
   (ds?.days || []).forEach((d) => {
     const w = dayWhen(d), ok = dayDone(d);
-    const cls = w === "future" ? "is-lock" : ok ? "is-ok" : w === "today" ? "is-cur" : d.loaded ? "is-late" : "";
-    const sub = w === "future" ? `Buka ${esc(dayDate(d.n))}` : `${esc(dayDate(d.n))}${d.loaded ? ` · ${d.foto.length} foto · ${d.video.length} video` : ""}`;
-    tiles.push(hubTile(w === "future" ? "" : `${base}/day/${esc(d.id)}`, cls, w === "future" ? ICON.lock : ok ? ICON.check : ICON.folder, esc(pretty(d.nama)), sub, dayPill(d)));
+    // Day hari ini selalu disorot (is-today), selesai atau belum.
+    const cls = (w === "today" ? "is-today " : "") + (ok ? "is-ok" : w === "today" ? "is-cur" : w === "past" && d.loaded ? "is-late" : "");
+    const sub = `${esc(dayDate(d.n))}${d.loaded ? ` · ${d.foto.length} foto · ${d.video.length} video` : ""}`;
+    const name = esc(pretty(d.nama)) + (w === "today" ? ` <span class="hub-tile__now">Hari ini</span>` : "");
+    tiles.push(hubTile(`${base}/day/${esc(d.id)}`, cls, ok ? ICON.check : ICON.folder, name, sub, dayPill(d)));
   });
   if (p.docId && !ds) tiles.push(`<div class="sk hub-tile--sk"></div>`, `<div class="sk hub-tile--sk"></div>`);
   return tiles;
@@ -712,13 +700,8 @@ function dayPageHTML(p, dayId, canUp, base, home) {
   const i = ds.days.indexOf(d), prev = ds.days[i - 1], next = ds.days[i + 1];
   const pn = `<nav class="day-pn" aria-label="Pindah day">
       ${prev ? `<a class="btn" href="${base}/day/${esc(prev.id)}">${ICON.back} ${esc(pretty(prev.nama))}</a>` : "<span></span>"}
-      ${next && dayWhen(next) !== "future" ? `<a class="btn" href="${base}/day/${esc(next.id)}">${esc(pretty(next.nama))} ${ICON.arrow}</a>` : ""}
+      ${next ? `<a class="btn" href="${base}/day/${esc(next.id)}">${esc(pretty(next.nama))} ${ICON.arrow}</a>` : ""}
     </nav>`;
-  if (w === "future") return `${back}
-    <section class="day-head is-lock">
-      <div class="day-head__st"><span class="pill">Terkunci</span><span class="mono dim">${esc(dayDate(d.n, true))}</span></div>
-      <p class="day-head__need">${esc(pretty(d.nama))} baru bisa diisi pada <b>${esc(dayDate(d.n, true))}</b>.</p>
-    </section>${pn}`;
   if (!d.loaded) return back + `<div class="sk" style="height:220px"></div>`;
   const ok = dayDone(d);
   const fotoL = regList(`day-${d.id}-f`, byNewest(d.foto)), vidL = regList(`day-${d.id}-v`, byNewest(d.video));
@@ -728,11 +711,11 @@ function dayPageHTML(p, dayId, canUp, base, home) {
   const t = ds.today;
   return `
     ${back}
-    <section class="day-head ${ok ? "is-ok" : w === "today" ? "is-cur" : "is-late"}">
-      <div class="day-head__st">${ok ? `<span class="pill pill--ok">${ICON.check} Lengkap</span>` : w === "today" ? `<span class="pill pill--fail">Harus diisi hari ini</span>` : `<span class="pill pill--empty">Terlambat</span>`}
+    <section class="day-head ${w === "today" ? "is-today " : ""}${ok ? "is-ok" : w === "today" ? "is-cur" : w === "past" ? "is-late" : ""}">
+      <div class="day-head__st"><span class="day-head__pills">${w === "today" ? `<span class="hub-tile__now">Hari ini</span>` : ""}${ok ? `<span class="pill pill--ok">${ICON.check} Lengkap</span>` : w === "today" ? `<span class="pill pill--fail">Harus diisi hari ini</span>` : w === "past" ? `<span class="pill pill--empty">Terlambat</span>` : `<span class="pill">Belum diisi</span>`}</span>
         <span class="mono dim">${esc(dayDate(d.n))} · ${d.foto.length} foto · ${d.video.length} video</span></div>
-      <p class="day-head__need">${ok ? "Day ini sudah lengkap. Boleh tambah lagi kalau ada." : w === "today" ? `Upload minimal <b>${esc(cfgNeed())}</b> hari ini.` : `Day ini terlewat. Masih bisa diisi: minimal <b>${esc(cfgNeed())}</b>.`}</p>
-      ${w === "past" && t && !dayDone(t) ? `<p class="upr__note">${ICON.alert}<span>Jangan lupa tugas hari ini: <a href="${base}/day/${esc(t.id)}">${esc(pretty(t.nama))}</a>.</span></p>` : ""}
+      <p class="day-head__need">${ok ? "Day ini sudah lengkap. Boleh tambah lagi kalau ada." : w === "today" ? `Upload minimal <b>${esc(cfgNeed())}</b> hari ini.` : w === "past" ? `Day ini terlewat. Masih bisa diisi: minimal <b>${esc(cfgNeed())}</b>.` : `Day ini untuk ${esc(dayDate(d.n, true))}. Boleh diisi lebih awal: minimal <b>${esc(cfgNeed())}</b>.`}</p>
+      ${w !== "today" && t && !dayDone(t) ? `<p class="upr__note">${ICON.alert}<span>Jangan lupa tugas hari ini: <a href="${base}/day/${esc(t.id)}">${esc(pretty(t.nama))}</a>.</span></p>` : ""}
       ${canUp ? `<div class="hub-todo__btns">${dayUps(p, d, true, true)}</div>` : `<p class="dim">Masuk sebagai pemilik folder ini atau kakak asuh untuk upload.</p>`}
     </section>
     <section class="lp-sec"><h2 class="lp-h2">Foto <span class="mono dim">${d.foto.length}</span></h2>${grid(fotoL, `day-${d.id}-f`, "Belum ada foto di day ini.")}</section>
@@ -938,7 +921,6 @@ function lpViewPick(token) {
         <h1 class="dash__title lp__title">${t[1]}</h1>
       </div></header>
       <p class="lp-pick__lede">${t[2]}</p>
-      ${deadlineHTML()}
       <div id="lp-step"></div>
     </section>`;
   pickStep(PORTAL, $("#lp-step"), token);
