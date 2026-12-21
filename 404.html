@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>404 · Halaman tidak ditemukan · YCS 2026</title>
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#f4f7fc" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+  <style>
+    /* 404 · "Di luar fokus": jendela bidik kamera. Angka 404 kabur sampai titik fokus
+       mengunci di atasnya. Tema terang + biru, sama dengan situs. */
+    :root {
+      --bg: #f4f7fc; --ink: #0b1b33; --ink-2: #33445f; --mute: #5a6880;
+      --accent: #1f5fe0; --accent-2: #174bb8; --ok: #15803d; --rec: #d92d20;
+      --inset: clamp(12px, 2.2vw, 28px);
+      --ease: cubic-bezier(.16, 1, .3, 1);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0; min-height: 100dvh; overflow-x: hidden;
+      background: radial-gradient(1100px 720px at 88% 105%, rgba(31, 95, 224, .11), transparent 62%), var(--bg);
+      color: var(--ink); font-family: "Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+    }
+    /* butiran film halus, tetap di tempat (tidak ikut scroll) */
+    body::after {
+      content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 6; opacity: .05;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    /* ---------- jendela bidik ---------- */
+    .vf { position: fixed; inset: var(--inset); pointer-events: none; z-index: 1; }
+    .vf__c { position: absolute; width: 30px; height: 30px; border: 2px solid var(--ink); opacity: .85; }
+    .vf__c:nth-child(1) { top: 0; left: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 8px; }
+    .vf__c:nth-child(2) { top: 0; right: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 8px; }
+    .vf__c:nth-child(3) { bottom: 0; left: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 8px; }
+    .vf__c:nth-child(4) { bottom: 0; right: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 8px; }
+    /* garis sepertiga: alat bantu komposisi kamera */
+    .vf__g { position: absolute; background: rgba(11, 27, 51, .055); }
+    .vf__g--v1, .vf__g--v2 { top: 0; bottom: 0; width: 1px; }
+    .vf__g--v1 { left: 33.333%; } .vf__g--v2 { left: 66.666%; }
+    .vf__g--h1, .vf__g--h2 { left: 0; right: 0; height: 1px; }
+    .vf__g--h1 { top: 33.333%; } .vf__g--h2 { top: 66.666%; }
+
+    .hud {
+      position: fixed; z-index: 3; left: calc(var(--inset) + 22px); right: calc(var(--inset) + 22px);
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      font: 500 12px/1 "JetBrains Mono", ui-monospace, monospace; letter-spacing: .04em; color: var(--ink-2);
+    }
+    .hud--top { top: calc(var(--inset) + 20px); }
+    .hud--bot { bottom: calc(var(--inset) + 20px); color: var(--mute); }
+    .hud__rec { display: inline-flex; align-items: center; gap: 8px; }
+    .hud__rec i { width: 9px; height: 9px; border-radius: 50%; background: var(--rec); animation: blink 1.2s steps(2, jump-none) infinite; }
+    .hud__tc { margin-left: 14px; font-variant-numeric: tabular-nums; }
+    .hud__af { transition: color .3s; }
+    .hud__af.is-lock { color: var(--ok); }
+    .hud__brand { display: inline-flex; align-items: center; gap: 8px; }
+    .hud__brand img { width: 18px; height: 18px; }
+    @keyframes blink { 50% { opacity: .15; } }
+
+    /* ---------- isi ---------- */
+    .stage {
+      position: relative; z-index: 2; min-height: 100dvh;
+      display: grid; grid-template-columns: minmax(320px, 6fr) 5fr; align-items: start;
+      padding: calc(var(--inset) + 92px) calc(var(--inset) + 34px) calc(var(--inset) + 70px);
+    }
+    .copy { max-width: 640px; padding-top: 2vh; }
+    .copy > * { opacity: 0; transform: translateY(18px); animation: rise .9s var(--ease) forwards; }
+    .copy > :nth-child(2) { animation-delay: .08s; }
+    .copy > :nth-child(3) { animation-delay: .16s; }
+    .copy > :nth-child(4) { animation-delay: .24s; }
+    @keyframes rise { to { opacity: 1; transform: none; } }
+    .code { margin: 0; font: 500 13px/1 "JetBrains Mono", ui-monospace, monospace; letter-spacing: .06em; color: var(--accent); }
+    h1 {
+      margin: 18px 0 18px; padding-bottom: .06em;
+      font-weight: 700; font-size: clamp(42px, 5vw, 76px); line-height: 1.06; letter-spacing: -.045em; text-wrap: balance;
+    }
+    h1 em { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-style: italic; letter-spacing: -.01em; color: var(--accent); padding-right: .04em; }
+    .sub { margin: 0; max-width: 38ch; font-size: 18px; line-height: 1.55; color: var(--ink-2); }
+    .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 10px; height: 54px; padding: 0 26px; border-radius: 999px;
+      font: 600 16px/1 "Inter Tight", system-ui, sans-serif; white-space: nowrap; text-decoration: none; cursor: pointer;
+      background: #fff; color: var(--ink); border: 1.5px solid rgba(11, 27, 51, .16);
+      box-shadow: 0 10px 26px -16px rgba(31, 95, 224, .45);
+      transition: transform .25s var(--ease), background-color .25s, border-color .25s;
+    }
+    .btn:hover { border-color: var(--ink); }
+    .btn:active { transform: scale(.97); }
+    .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+    .btn--pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn--pri:hover { background: var(--accent-2); border-color: var(--accent-2); }
+    .btn svg { width: 18px; height: 18px; flex: none; transition: transform .4s var(--ease); }
+    .btn--pri:hover svg { transform: translateX(4px); }
+
+    /* angka 404: kabur sejauh jarak titik fokus (--b diatur JS) */
+    .num {
+      grid-column: 2; align-self: end; justify-self: end; margin: 0 -1vw 3vh 0;
+      font-weight: 700; font-size: min(25vw, 50vh); line-height: .8; letter-spacing: -.075em;
+      color: var(--ink); white-space: nowrap; user-select: none; pointer-events: none;
+      --b: 14;
+      filter: blur(calc(var(--b) * 1px));
+      text-shadow: calc(var(--b) * .55px) 0 0 rgba(31, 95, 224, .38), calc(var(--b) * -.35px) 0 0 rgba(31, 95, 224, .16);
+      will-change: filter;
+      opacity: 0; animation: numIn 1.4s .2s var(--ease) forwards;
+    }
+    @keyframes numIn { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
+
+    /* titik fokus: 4 siku + tanda tengah, hanya transform */
+    .af i, .af b { position: fixed; left: 0; top: 0; z-index: 4; pointer-events: none; will-change: transform; }
+    .af i { width: 22px; height: 22px; border: 2.5px solid var(--accent); transition: border-color .3s; }
+    .af i:nth-child(1) { border-right: 0; border-bottom: 0; }
+    .af i:nth-child(2) { border-left: 0; border-bottom: 0; }
+    .af i:nth-child(3) { border-right: 0; border-top: 0; }
+    .af i:nth-child(4) { border-left: 0; border-top: 0; }
+    .af b { width: 14px; height: 14px; transition: opacity .25s; }
+    .af b::before, .af b::after { content: ""; position: absolute; background: var(--accent); }
+    .af b::before { left: 6px; top: 0; width: 2px; height: 14px; }
+    .af b::after { top: 6px; left: 0; height: 2px; width: 14px; }
+    .af.is-lock i { border-color: var(--ok); }
+    .af.is-lock b { opacity: 0; }
+    .af.is-shot i { border-width: 4px; }
+
+    .flash { position: fixed; inset: 0; z-index: 5; background: #fff; opacity: 0; pointer-events: none; }
+    .flash.go { animation: flash .45s ease-out; }
+    @keyframes flash { 0% { opacity: .85; } 100% { opacity: 0; } }
+
+    /* ---------- HP ---------- */
+    @media (max-width: 767px) {
+      .stage { grid-template-columns: minmax(0, 1fr); align-content: space-between; padding: calc(var(--inset) + 66px) calc(var(--inset) + 20px) calc(var(--inset) + 58px); }
+      .copy { padding-top: 0; }
+      h1 { font-size: clamp(38px, 11vw, 56px); margin: 14px 0 14px; }
+      .sub { font-size: 16.5px; }
+      .cta { margin-top: 26px; }
+      .btn { height: 52px; padding: 0 22px; }
+      .num { grid-column: 1; font-size: min(50vw, 34vh); margin: 28px 0 2vh 0; }
+      .hud { left: calc(var(--inset) + 16px); right: calc(var(--inset) + 16px); font-size: 11px; }
+      .vf__c { width: 22px; height: 22px; }
+    }
+    @media (max-width: 767px) and (max-height: 640px) {
+      .num { font-size: 30vw; }
+    }
+
+    /* ---------- gerak dikurangi: angka langsung tajam, tanpa titik fokus & kilat ---------- */
+    @media (prefers-reduced-motion: reduce) {
+      .copy > *, .num { opacity: 1; transform: none; animation: none; }
+      .num { --b: 0; }
+      .af, .flash { display: none; }
+      .hud__rec i { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="vf" aria-hidden="true">
+    <span class="vf__c"></span><span class="vf__c"></span><span class="vf__c"></span><span class="vf__c"></span>
+    <span class="vf__g vf__g--v1"></span><span class="vf__g vf__g--v2"></span><span class="vf__g vf__g--h1"></span><span class="vf__g vf__g--h2"></span>
+  </div>
+
+  <div class="hud hud--top" aria-hidden="true">
+    <span class="hud__rec"><i></i>REC<span class="hud__tc" id="tc">00:00:00:00</span></span>
+    <span class="hud__af" id="afText">AF · mencari fokus</span>
+  </div>
+
+  <main class="stage">
+    <div class="copy">
+      <p class="code">Error 404</p>
+      <h1>Frame ini <em>nggak</em> ketemu.</h1>
+      <p class="sub">Link-nya mungkin salah ketik atau halamannya sudah dipindah. Balik ke beranda, dokumentasimu aman di sana.</p>
+      <div class="cta">
+        <a class="btn btn--pri" href="/">Ke beranda
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+        </a>
+        <button class="btn" type="button" id="again">Muat ulang</button>
+      </div>
+    </div>
+    <div class="num" id="num" aria-hidden="true">404</div>
+  </main>
+
+  <div class="af" id="af" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+  <div class="flash" id="flash" aria-hidden="true"></div>
+
+  <div class="hud hud--bot">
+    <span class="hud__brand"><img src="/favicon.svg?v=3" alt="" />Arsip YCS 2026</span>
+    <span id="shots" aria-live="polite"></span>
+  </div>
+
+  <script>
+  (() => {
+    const $ = (id) => document.getElementById(id);
+    const num = $("num"), af = $("af"), afText = $("afText"), tc = $("tc"), shotsEl = $("shots"), flash = $("flash");
+    const corners = [...af.querySelectorAll("i")], cross = af.querySelector("b");
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const canHover = matchMedia("(hover: hover)").matches;
+    const t0 = performance.now();
+    let shots = 0, sharp = false;
+
+    $("again").addEventListener("click", () => location.reload());
+    shotsEl.textContent = reduce ? "" : canHover ? "Klik untuk jepret" : "Ketuk untuk jepret";
+
+    // Timecode jalan seperti kamera merekam (25 fps).
+    let lastFrame = -1;
+    const timecode = (now) => {
+      const f = Math.floor((now - t0) / 40);
+      if (f === lastFrame) return;
+      lastFrame = f;
+      const p = (n) => String(n).padStart(2, "0");
+      const s = Math.floor(f / 25);
+      tc.textContent = `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}:${p(f % 25)}`;
+    };
+
+    if (reduce) {
+      afText.textContent = "AF · fokus terkunci"; afText.classList.add("is-lock");
+      timecode(t0 + 4 * 60 * 1000 + 4000);
+      return;
+    }
+
+    // ---------- titik fokus ----------
+    const pointer = { x: innerWidth * .5, y: innerHeight * .4, seen: false, at: 0 };
+    const cur = { x: innerWidth * .5, y: innerHeight * .45, w: 96, h: 96, b: 14 };
+    const C = 22;                                     // ukuran siku
+    addEventListener("pointermove", (e) => { pointer.x = e.clientX; pointer.y = e.clientY; pointer.seen = true; pointer.at = performance.now(); }, { passive: true });
+    addEventListener("pointerdown", (e) => { pointer.x = e.clientX; pointer.y = e.clientY; pointer.seen = true; pointer.at = performance.now(); }, { passive: true });
+    document.documentElement.addEventListener("pointerleave", () => { pointer.seen = false; });
+
+    let prev = performance.now();
+    function frame(now) {
+      const dt = Math.min(64, now - prev); prev = now;
+      timecode(now);
+      const r = num.getBoundingClientRect();
+      const lockBox = { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2, w: r.width + 36, h: r.height + 36 };
+
+      // Tanpa kursi/sentuhan baru: kamera "mencari fokus" sendiri, lalu mengunci di 404.
+      let tx, ty, tw = 96, th = 96, lock = false;
+      const idle = !pointer.seen || now - pointer.at > 2600;
+      if (idle) {
+        const phase = (now - t0) % 7600;
+        if (phase > 4300) lock = true;
+        else {
+          const s = (now - t0) / 1000;
+          tx = innerWidth * (.5 + .3 * Math.sin(s * .72));
+          ty = innerHeight * (.46 + .26 * Math.sin(s * 1.13 + 1));
+        }
+      } else {
+        const m = 30;
+        lock = pointer.x > r.left - m && pointer.x < r.right + m && pointer.y > r.top - m && pointer.y < r.bottom + m;
+        tx = pointer.x; ty = pointer.y;
+      }
+      if (lock) { tx = lockBox.x; ty = lockBox.y; tw = lockBox.w; th = lockBox.h; }
+
+      const k = 1 - Math.exp(-dt / (lock ? 120 : 85));
+      cur.x += (tx - cur.x) * k; cur.y += (ty - cur.y) * k;
+      cur.w += (tw - cur.w) * k; cur.h += (th - cur.h) * k;
+
+      // Blur = jarak titik fokus ke angka.
+      const dx = Math.max(r.left - cur.x, 0, cur.x - r.right), dy = Math.max(r.top - cur.y, 0, cur.y - r.bottom);
+      const d = Math.hypot(dx, dy);
+      const bt = lock ? 0 : d === 0 ? 2.2 : Math.min(16, 3.5 + d / 42);
+      cur.b += (bt - cur.b) * (1 - Math.exp(-dt / 160));
+      num.style.setProperty("--b", cur.b.toFixed(2));
+
+      const hw = cur.w / 2, hh = cur.h / 2;
+      const pos = [[cur.x - hw, cur.y - hh], [cur.x + hw - C, cur.y - hh], [cur.x - hw, cur.y + hh - C], [cur.x + hw - C, cur.y + hh - C]];
+      corners.forEach((c, i) => { c.style.transform = `translate3d(${pos[i][0]}px, ${pos[i][1]}px, 0)`; });
+      cross.style.transform = `translate3d(${cur.x - 7}px, ${cur.y - 7}px, 0)`;
+
+      const nowSharp = cur.b < .45;
+      if (nowSharp !== sharp) {
+        sharp = nowSharp;
+        af.classList.toggle("is-lock", sharp);
+        afText.classList.toggle("is-lock", sharp);
+        afText.textContent = sharp ? "AF · fokus terkunci" : "AF · mencari fokus";
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+
+    // ---------- jepret: klik/ketuk di mana saja (kecuali tombol) ----------
+    document.addEventListener("click", (e) => {
+      if (e.target.closest("a, button")) return;
+      shots++;
+      flash.classList.remove("go"); void flash.offsetWidth; flash.classList.add("go");
+      af.classList.add("is-shot"); setTimeout(() => af.classList.remove("is-shot"), 160);
+      shotsEl.textContent = `Jepretan ${shots}: ${sharp ? "tajam, tapi tetap 404" : "masih blur"}`;
+    });
+  })();
+  </script>
+</body>
+</html>
