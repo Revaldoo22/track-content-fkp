@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Arsip Dokumentasi</title>
+  <meta name="description" content="Arsip foto & video dokumentasi, langsung dari Google Drive." />
+  <meta name="theme-color" content="#ffffff" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=3" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="YCS Arsip" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://www.googleapis.com" />
+  <link rel="preconnect" href="https://lh3.googleusercontent.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <a class="skip" href="#app">Lewati ke konten</a>
+
+  <header class="nav" id="nav">
+    <a class="nav__logo" href="#/" aria-label="Beranda">
+      <svg class="nav__mark" viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="16" cy="16" r="11.5"/><path d="M16.00 11.40L27.33 17.94M19.98 13.70L19.98 26.79M19.98 18.30L8.65 24.84M16.00 20.60L4.67 14.06M12.02 18.30L12.02 5.21M12.02 13.70L23.35 7.16"/></g></svg>
+      <span class="nav__brand" id="brand"><span class="nav__brand-full">Arsip</span><span class="nav__brand-short">Arsip</span></span>
+    </a>
+    <nav class="nav__links" id="nav-links" aria-label="Kategori"></nav>
+    <button type="button" class="nav__install" data-install hidden aria-label="Pasang aplikasi">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><rect x="3" y="17" width="18" height="4" rx="1.5"/></svg>
+      <span class="nav__install-lbl">Pasang</span>
+    </button>
+    <button type="button" class="nav__search" id="open-cmd" aria-label="Cari (Ctrl+K)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <span class="nav__search-lbl">Cari nama</span>
+      <kbd>Ctrl K</kbd>
+    </button>
+  </header>
+
+  <!-- App di-render penuh oleh app.js ke dalam #app -->
+  <main id="app" tabindex="-1"></main>
+
+  <footer class="foot" id="foot"></footer>
+
+  <!-- Navigasi bawah (mobile) — diisi app.js -->
+  <nav class="dock" id="dock" aria-label="Navigasi cepat"></nav>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <div class="cursor" id="cursor" aria-hidden="true"><span class="cursor__lbl"></span></div>
+  <div class="peek" id="peek" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+  <script src="laporan.js"></script>
+</body>
+</html>
